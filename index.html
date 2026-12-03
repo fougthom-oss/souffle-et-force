@@ -2855,7 +2855,7 @@ function renderTab() {
     pane.innerHTML = '<div class="tiles">' + TILES.map((id) => '<button class="tile" data-tab="' + id + '" style="--c:' + SECT[id][3] + '"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TILE_ICON[id] + '</svg></span><b>' + TABS.find((x) => x[0] === id)[1] + '</b></button>').join('') + '</div>' + homeTop() +
       (last ? '<p class="note" style="text-align:center;margin:0">Dernière séance : <b>' + labelOf(last) + '</b> · ' + fmtDay(last.d) + '</p>' : '');
   } else if (t === 'seance') {
-    const mx = MIXES.filter((m) => m.id !== 'yp').map((m) => '<button data-mx="' + m.id + '" aria-pressed="false">' + m.n + '</button>').join('');
+    const mx = MIXES.filter((m) => m.id !== 'yp' && m.id !== 'so').map((m) => '<button data-mx="' + m.id + '" aria-pressed="false">' + m.n + '</button>').join('');
     pane.innerHTML = '<section class="card" aria-label="Réglages">' + timeLevelHTML() +
       '<div><p class="lbl">Répartition</p><div class="seg" id="c-mx">' + mx + '</div></div>' + gearHTML(false) + cohOptHTML() + '</section><div id="out" class="wrap" style="gap:18px"></div>';
     renderOut();
@@ -3131,14 +3131,14 @@ function renderOut() {
   const parts = [['s', 'Sport', 'var(--sp)'], ['y', S.tab === 'mobilite' ? 'Mobilité' : 'Yoga', 'var(--yo)'], ['p', 'Souffle', 'var(--pr)'], ['r', 'Relaxation', 'var(--rl)']];
   const bar = parts.map((p) => '<i style="width:' + (bd[p[0]] / tot * 100).toFixed(2) + '%;background:' + p[2] + '"></i>').join('');
   const leg = parts.filter((p) => bd[p[0]] > 0).map((p) => '<span><span class="dot" style="background:' + p[2] + '"></span>' + p[1] + ' <b>' + fmtMin(bd[p[0]]) + '</b></span>').join('');
-  const nEx = new Set(toSegments(session).map((g) => g.ex.id)).size;
+  const nEx = new Set(toSegments(session).filter((g) => !g.bridge).map((g) => g.ex.id)).size;
   let segIdx = 0;
   flat = [];
   const phasesHTML = session.phases.map((ph) => {
     const rows = ph.items.map((it) => {
       const i = flat.length;
       flat.push({it, seg: segIdx});
-      segIdx += it.ex.bi ? 2 : 1;
+      segIdx += (typeof segCount === 'function' ? segCount(it) : (it.ex.bi ? 2 : 1));
       const ex = it.ex;
       const time = ex.bi
         ? '<div class="tm">' + fmtDur(it.dur) + '<small>par côté</small></div>'
@@ -3935,12 +3935,132 @@ document.addEventListener('visibilitychange', () => {
       c: 'À genoux, assieds-toi sur les talons, avance les bras au sol et laisse le front descendre. Respire dans le dos, relâche tout.',
       a: 'Place un coussin sous les fesses ou le front si besoin.'})
   ].forEach((e) => { EX.push(e); EXBY[e.id] = e; });
+  /* M.A.C. (Mobilisations Articulaires Contrôlées), inspiré de la méthode de Christophe Carrio : gestes lents, amples, souffle calé sur le mouvement. Descriptions rédigées avec mes mots. */
+  const QD = {head: [20, 56], neck: [30, 54], hip: [80, 52], aL: [[31, 72], [31, 90]], aR: [[34, 72], [34, 90]], lL: [[80, 74], [90, 90]], lR: [[82, 74], [92, 90]]};
+  const q = (o) => mf(Object.assign({}, QD, o || {}));
+  const ly = (o) => mf(Object.assign({}, LY, o || {}));
+  const SIT = {head: [60, 36], neck: [60, 46], hip: [60, 74], aL: [[50, 62], [46, 74]], aR: [[70, 62], [74, 74]], lL: [[44, 80], [30, 90]], lR: [[76, 80], [90, 90]]};
+  const sit = (o) => mf(Object.assign({}, SIT, o || {}));
+  const KN = {head: [60, 28], neck: [60, 38], hip: [52, 78], aL: [[54, 56], [60, 68]], aR: [[58, 56], [64, 68]], lL: [[74, 82], [62, 92]], lR: [[76, 84], [66, 92]]};
+  const kn = (o) => mf(Object.assign({}, KN, o || {}));
+  MOBEX.push(
+    E({id: 'mac_tete', n: 'M.A.C. : cercles de tête à quatre pattes', d: [40, 50, 60], cyc: true, step: 1.4, mo: [q({head: [16, 46], neck: [28, 52]}), q({head: [12, 58]}), q({head: [22, 66], neck: [30, 56]}), q({head: [28, 58]})],
+      c: 'À quatre pattes, dessine de grands cercles lents avec la tête, le regard qui suit. Agrandis peu à peu l’amplitude, puis change de sens. Inspire en montant, expire en descendant.',
+      a: 'Reste dans une amplitude sans gêne, surtout si tu as une sensibilité aux cervicales.', cues: ['Grands cercles lents avec la tête.', 'Le regard accompagne le mouvement.', 'Change de sens au milieu.']}),
+    E({id: 'mac_chien', n: 'M.A.C. : talons vers le sol', d: [40, 50, 60], step: 1.8, hold: 0.8, mo: [q(), q({head: [30, 64], neck: [38, 58], hip: [68, 26], aL: [[34, 76], [28, 90]], aR: [[37, 76], [32, 90]], lL: [[72, 50], [78, 90]], lR: [[74, 50], [82, 90]]})],
+      c: 'À quatre pattes, pousse les hanches vers le haut et cherche à poser les talons au sol, jambes tendues. Redescends en contrôlant, puis étire doucement la colonne vers l’avant.',
+      a: 'Genoux légèrement pliés si l’arrière des cuisses tire.', cues: ['Pousse les hanches vers le haut.', 'Cherche le sol avec les talons.', 'Redescends lentement, étire la colonne.']}),
+    E({id: 'mac_fil', n: 'M.A.C. : rotation du buste à quatre pattes', d: [40, 50, 60], bi: true, step: 1.8, hold: 0.4, mo: [q(), q({aL: [[44, 70], [60, 64]], neck: [32, 56], head: [26, 62]}), q({aL: [[31, 66], [26, 42]], neck: [30, 52], head: [24, 46]})],
+      c: 'À quatre pattes, glisse un bras sous le corps en tournant le buste, puis ouvre-le vers le plafond en suivant la main des yeux. Reviens lentement. Un côté, puis l’autre.',
+      cues: ['Glisse le bras sous toi.', 'Ouvre le buste vers le plafond.', 'Regard sur la main, souffle long.']}),
+    E({id: 'mac_jambe', n: 'M.A.C. : jambe tendue vers l’arrière', d: [40, 50, 60], bi: true, step: 1.8, hold: 0.5, mo: [q(), q({lR: [[96, 50], [112, 46]], aL: [[26, 60], [14, 56]]})],
+      c: 'À quatre pattes, tends une jambe loin derrière toi en gardant le bassin à plat, avec le bras opposé vers l’avant. Reviens sans à-coup. Change de côté.',
+      a: 'Garde le bassin à l’horizontale, pas de cambrure forcée.', cues: ['Tends la jambe loin derrière.', 'Bras opposé vers l’avant.', 'Reste long, bassin à plat.']}),
+    E({id: 'mac_hanche_ouverte', n: 'M.A.C. : ouverture de hanche à quatre pattes', d: [40, 50, 60], bi: true, step: 1.8, hold: 0.4, mo: [q(), q({lR: [[92, 56], [104, 70]], aL: [[28, 64], [18, 50]], neck: [32, 52], head: [24, 46]})],
+      c: 'À quatre pattes, ouvre un genou sur le côté en même temps que le bras du même côté s’ouvre en arrière. Le bassin reste horizontal. Reviens et alterne.',
+      cues: ['Ouvre le genou et le bras ensemble.', 'Bassin bien horizontal.', 'Reviens lentement au centre.']}),
+    E({id: 'mac_bras_couche', n: 'M.A.C. : grand cercle de bras sur le côté', d: [40, 50, 60], bi: true, step: 1.8, mo: [ly({aR: [[40, 76], [44, 64]]}), ly({aR: [[30, 62], [26, 44]]}), ly({aR: [[28, 80], [14, 82]]})],
+      c: 'Allongé sur le côté, genoux pliés, tête soutenue. Fais un grand cercle lent avec le bras du dessus, la paume tourne peu à peu du sol vers le ciel. Un sens, puis l’autre, puis change de côté.',
+      cues: ['Grand cercle lent avec le bras.', 'Inspire en ouvrant, expire en refermant.', 'La poitrine s’ouvre petit à petit.']}),
+    E({id: 'mac_hanche_couche', n: 'M.A.C. : cercles de hanche allongé', d: [40, 50, 60], bi: true, cyc: true, step: 1.6, mo: [ly({lL: [[70, 66], [78, 80]], lR: [[72, 68], [80, 84]]}), ly({lL: [[70, 66], [78, 80]], lR: [[64, 60], [84, 66]]}), ly({lL: [[70, 66], [78, 80]], lR: [[84, 70], [98, 80]]})],
+      c: 'Allongé sur le côté, genoux pliés. Monte le genou du dessus vers la poitrine, ouvre-le sur le côté, puis déroule la jambe vers l’arrière : un grand cercle lent de la hanche. Change de sens, puis de côté.',
+      cues: ['Grand cercle lent avec le genou.', 'Ouvre la hanche, puis déroule la jambe.', 'Inspire en ouvrant, expire en refermant.']}),
+    E({id: 'mac_assis_hanche', n: 'M.A.C. : rotations de hanche assis', d: [40, 50, 60], bi: true, step: 1.8, mo: [sit({lR: [[80, 82], [92, 86]]}), sit({lR: [[78, 80], [86, 92]], head: [58, 36]})],
+      c: 'Assis au sol, une jambe tendue sur le côté. Fais tourner la jambe vers l’intérieur puis l’extérieur en appuyant doucement le talon au sol. Change de jambe.',
+      a: 'Aucune douleur au genou ni à la hanche : réduis l’amplitude si besoin.', cues: ['Fais tourner la jambe vers l’intérieur, puis l’extérieur.', 'Appuie doucement le talon au sol.', 'Dos long, souffle calme.']}),
+    E({id: 'mac_fente', n: 'M.A.C. : fente avec montée de genou', d: [30, 40, 50], bi: true, step: 1.8, hold: 0.6, mo: [mf({hip: [58, 66], neck: [60, 40], head: [60, 30], lL: [[82, 70], [82, 92]], lR: [[44, 86], [28, 90]], aL: [[50, 52], [54, 62]], aR: [[68, 52], [66, 62]]}), mf({hip: [58, 66], neck: [60, 40], head: [60, 30], lL: [[82, 70], [82, 92]], lR: [[44, 86], [28, 90]], aL: [[50, 52], [54, 62]], aR: [[68, 52], [66, 62]]}).replace('44,86 28,90', '70,60 62,76')],
+      c: 'En grande fente, genou arrière sur un coussin. Descends doucement le bassin, puis relève le genou avant vers la poitrine en serrant la fesse de l’autre jambe. Reviens et change de côté.',
+      cues: ['Descends doucement dans la fente.', 'Relève le genou, serre la fesse.', 'Grandis-toi, souffle long.']}),
+    E({id: 'mac_squat', n: 'M.A.C. : squat profond déroulé', d: [30, 40, 50], lv: 2, step: 2.2, hold: 0.8, mo: [mf(), mf({neck: [74, 40], head: [82, 36], aL: [[74, 52], [76, 66]], aR: [[72, 54], [74, 68]]}), mf({hip: [60, 76], neck: [66, 52], head: [70, 44], lL: [[44, 78], [48, 92]], lR: [[76, 78], [72, 92]], aL: [[54, 62], [58, 70]], aR: [[66, 62], [62, 70]]})],
+      c: 'Debout, enroule le dos et descends lentement jusqu’au squat profond en expirant. En bas, redresse la tête, déroule la colonne, pousse dans les cuisses et remonte en grandissant.',
+      a: 'Pose une serviette sous les talons s’ils décollent. Pas de douleur au genou.', cues: ['Enroule le dos et descends lentement.', 'En bas, redresse la tête.', 'Remonte en déroulant la colonne.']}),
+    E({id: 'mac_talons', n: 'M.A.C. : enroulement assis sur les talons', d: [40, 50, 60], step: 2, hold: 0.8, mo: [kn(), kn({neck: [72, 62], head: [84, 74], aL: [[70, 70], [72, 84]], aR: [[74, 70], [76, 84]]})],
+      c: 'À genoux, assis sur les talons, mains dans le dos. Penche le torse, enroule la colonne jusqu’à poser la tête vers les genoux, puis remonte lentement en déroulant.',
+      a: 'Pose un coussin entre fesses et talons si les genoux gênent.', cues: ['Enroule la colonne vers l’avant.', 'Expire en descendant.', 'Déroule lentement pour remonter.']}),
+    E({id: 'mac_cou', n: 'M.A.C. : rotation de tête avec tension douce', d: [30, 40, 50], step: 2, hold: 0.3, mo: [mf({head: [54, 19]}), mf({head: [66, 19]})],
+      c: 'Debout, genoux souples. Tourne lentement la tête d’un côté en pressant très doucement la main contre la joue, comme pour lui résister, puis reviens et change de côté. Force minime.',
+      a: 'Une pression légère suffit. Arrête-toi en cas de vertige ou de douleur.', cues: ['Tourne la tête lentement.', 'Une toute petite pression de la main.', 'Reviens au centre en expirant.']})
+  );
+  /* M.A.C. suite : circuits 1 à 7, circuit bureau et automassages (descriptions rédigées avec mes mots, sans les consignes de plancher pelvien) */
+  const LG = {hip: [58, 66], neck: [60, 40], head: [60, 30], lL: [[82, 70], [82, 92]], lR: [[44, 86], [28, 90]], aL: [[50, 52], [54, 62]], aR: [[68, 52], [66, 62]]};
+  const lg = (o) => mf(Object.assign({}, LG, o || {}));
+  const PL = {head: [20, 52], neck: [30, 54], hip: [70, 60], aL: [[30, 72], [28, 90]], aR: [[33, 72], [36, 90]], lL: [[86, 66], [102, 86]], lR: [[88, 66], [104, 88]]};
+  const pl = (o) => mf(Object.assign({}, PL, o || {}));
+  const AUP = {aL: [[52, 24], [54, 10]], aR: [[68, 24], [66, 10]]}, ASD = {aL: [[42, 29], [26, 29]], aR: [[78, 29], [94, 29]]};
+  const M = (id, n, c, mo, cues, x) => E(Object.assign({id: id, n: n, d: [40, 50, 60], step: 1.8, hold: 0.4, mo: mo, c: c, cues: cues}, x || {}));
+  MOBEX.push(
+    /* Circuit 1 */
+    M('mc_ext_jambes', 'M.A.C. 1 : jambes tendues, allongé sur le ventre', 'Allongé sur le ventre, bassin sur deux coussins. En expirant, tends les jambes en serrant les fesses 2 secondes, puis relâche. Variante : une jambe à la fois, l’autre genou vers la poitrine. Matériel : 2 coussins d’équilibre (ou 2 coussins).', [ly({lL: [[74, 86], [88, 88]], lR: [[78, 87], [92, 88]]}), ly({lL: [[74, 80], [90, 72]], lR: [[78, 82], [94, 76]]})], ['Tends les jambes en serrant les fesses.', 'Relâche en inspirant.', 'Reste lent et régulier.']),
+    M('mc_assis_tete_ball', 'M.A.C. 1 : cercles de tête assis avec ballon', 'Assis sur les talons ou sur une chaise, un mini-ballon serré contre la poitrine, omoplates légèrement en arrière. Dessine de lents cercles avec la tête, dans un sens puis dans l’autre. Matériel : mini-ballon (ou petit coussin).', [sit({head: [54, 34], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]}), sit({head: [60, 38], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]}), sit({head: [66, 34], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]}), sit({head: [60, 32], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]})], ['Cercles lents avec la tête.', 'Ballon serré contre la poitrine.', 'Change de sens.'], {cyc: true, step: 1.3}),
+    M('mc_assis_torse_ball', 'M.A.C. 1 : rotation du buste assis avec ballon', 'Même position, mini-ballon contre la poitrine. Tourne lentement le haut du corps d’un côté puis de l’autre en t’allongeant. Inspire en te redressant, expire en tournant. Matériel : mini-ballon.', [sit({neck: [56, 46], head: [54, 36], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]}), sit({neck: [64, 46], head: [66, 36], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]})], ['Tourne le buste lentement.', 'Grandis-toi à chaque rotation.', 'Souffle long.']),
+    M('mc_fente_flexion', 'M.A.C. 1 : fente, enroulement du torse', 'En fente, genou arrière sur un coussin, mini-ballon contre la poitrine. Enroule le torse vers l’avant en serrant la fesse de la jambe arrière, puis déroule et grandis-toi. Un côté, puis l’autre. Matériel : coussin d’équilibre, mini-ballon.', [lg(), lg({neck: [74, 52], head: [84, 58]})], ['Enroule le torse vers l’avant.', 'Serre la fesse de la jambe arrière.', 'Déroule et grandis-toi.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_marche_reflexe', 'M.A.C. 1 : marche réflexe au sol', 'Allongé sur le ventre, tête tournée sur le côté. Lève une jambe et le bras opposé, puis pousse bras et genou opposés dans le sol. Alterne lentement.', [ly({lR: [[78, 76], [88, 70]], aL: [[30, 78], [22, 70]]}), ly({lL: [[74, 76], [84, 70]], aR: [[30, 78], [22, 70]]})], ['Lève la jambe et le bras opposé.', 'Pousse dans le sol de l’autre côté.', 'Alterne sans à-coup.']),
+    M('mc_pont_cercle', 'M.A.C. 1 : bassin levé et grand cercle de bras', 'Genoux ouverts, appuyé d’une main derrière toi, serre les fesses pour lever le bassin. Dessine un grand cercle avec l’autre bras, puis change de côté.', [ly({hip: [58, 72], lL: [[72, 66], [80, 86]], lR: [[76, 68], [84, 86]]}), ly({hip: [58, 72], aR: [[30, 60], [18, 56]], lL: [[72, 66], [80, 86]], lR: [[76, 68], [84, 86]]})], ['Serre les fesses, lève le bassin.', 'Grand cercle avec le bras libre.', 'Change de côté.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_cheville', 'M.A.C. 1 : cheville à genoux', 'Un genou posé sur un coussin, l’autre pied au sol. Mobilise la cheville latéralement en gardant le talon posé et en relevant activement l’avant du pied. 4 à 6 fois lentement, puis change.', [kn(), kn({lL: [[74, 82], [70, 92]]})], ['Bouge la cheville de côté.', 'Garde le talon au sol.', 'Relève bien l’avant du pied.'], {bi: true, d: [30, 40, 50]}),
+    /* Circuit 2 : à quatre pattes, demi-barre */
+    M('mc_corebar_epaule', 'M.A.C. 2 : épaule avec demi-barre à quatre pattes', 'À quatre pattes, tiens une demi-barre (ou un manche à balai court) par un bout. Fais circuler l’épaule bras tendu dans toute son amplitude, lentement. Matériel : demi-barre ou bâton léger.', [q(), q({aL: [[26, 60], [14, 44]]}), q({aL: [[40, 78], [48, 64]]})], ['Bras tendu, grand cercle d’épaule.', 'Reste lent, sans compenser.', 'Change de bras.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_corebar_tete', 'M.A.C. 2 : bâton devant puis derrière la tête', 'À quatre pattes, une main au sol, l’autre tient le bâton. Monte-le devant, passe-le derrière la tête, tire le coude vers le bas, tends le bras et ramène le bâton dans le dos, puis inverse. Matériel : demi-barre ou bâton léger.', [q({aL: [[26, 60], [14, 44]]}), q({aL: [[34, 50], [40, 36]]}), q({aL: [[40, 66], [52, 60]]})], ['Passe le bâton derrière la tête.', 'Tire le coude, tends le bras.', 'Puis inverse le trajet.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_pompe_flow', 'M.A.C. 2 : enchaînement pompe à genoux et rotation', 'À genoux, descends lentement en pompe, tends bras et jambes, ouvre les bras vers l’extérieur puis ramène les coudes. Enchaîne avec une rotation du buste, un appui sur une main et un bras ouvert. Enchaînement avancé : va lentement.', [q(), q({head: [20, 70], neck: [30, 66], aL: [[28, 78], [31, 90]], aR: [[30, 78], [34, 90]]}), q({aL: [[44, 70], [60, 64]], neck: [32, 56]})], ['Descends lentement en pompe.', 'Ouvre les bras, puis tourne le buste.', 'Remonte en poussant dans le sol.'], {lv: 2, d: [40, 50, 60]}),
+    /* Circuit 3 : bandes, assis */
+    M('mc_bandes_assis', 'M.A.C. 3 : bandes aux poignets, assis sur les talons', 'Assis sur les talons, une bande élastique à chaque poignet (légère tension). Arrondis le dos, puis serre les fesses pour te redresser, tire les mains vers le visage et ouvre coudes et épaules vers l’extérieur. Matériel : bandes élastiques légères.', [kn({aL: [[48, 60], [44, 48]], aR: [[62, 60], [66, 48]]}), kn({aL: [[40, 44], [28, 36]], aR: [[70, 44], [82, 36]]})], ['Redresse-toi en serrant les fesses.', 'Ouvre coudes et épaules.', 'Reviens en arrondissant le dos.']),
+    M('mc_bandes_fente_bras', 'M.A.C. 3 : fente, bras en V avec les bandes', 'En fente, genou arrière sur coussin, bande à chaque poignet. Monte les bras sur les côtés sans te laisser tirer, passe les mains derrière la tête, puis redescends. Change de genou. Matériel : bandes élastiques, coussin.', [lg(), lg({aL: [[42, 40], [32, 24]], aR: [[78, 40], [88, 24]]}), lg({aL: [[48, 30], [58, 26]], aR: [[72, 30], [62, 26]]})], ['Monte les bras sur les côtés.', 'Mains derrière la tête, avec contrôle.', 'Grandis-toi, ne cambre pas.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_bandes_fente_rot', 'M.A.C. 3 : fente, bande en diagonale et rotation', 'En fente, la bande fixée à côté de toi, tiens-la avec la main opposée. Ouvre le bras sur le côté, puis pousse vers le haut. Ensuite, quand les bras sont à l’horizontale, tourne le torse. Matériel : bande fixée à un point d’ancrage, coussin.', [lg({aL: [[50, 46], [40, 50]], aR: [[66, 46], [76, 50]]}), lg({aL: [[44, 44], [26, 44]], aR: [[76, 44], [94, 44]]}), lg({neck: [64, 40], head: [66, 30], aL: [[44, 44], [26, 44]], aR: [[76, 44], [94, 44]]})], ['Ouvre le bras sur le côté.', 'Pousse vers le haut.', 'Tourne le torse en gardant le bassin stable.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_assis_jambe_cote', 'M.A.C. 3 : rotation de hanche, jambe sur le côté', 'Assis sur 2 ou 3 coussins, bras tendus devant, une demi-barre dans les mains. Tends une jambe sur le côté, fais-la tourner vers l’intérieur puis l’extérieur en appuyant le talon dans le sol, puis plie-tends la jambe. Matériel : coussins, demi-barre (facultatif).', [sit({lR: [[80, 82], [94, 86]], aL: [[56, 56], [50, 44]], aR: [[64, 56], [70, 44]]}), sit({lR: [[78, 80], [88, 92]], aL: [[56, 56], [50, 44]], aR: [[64, 56], [70, 44]]})], ['Fais tourner la jambe vers l’intérieur, puis l’extérieur.', 'Appuie le talon dans le sol, sans forcer.', 'Torse sorti, souffle lent.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_assis_deux_jambes', 'M.A.C. 3 : jambes écartées, buste qui bascule', 'Assis sur les coussins, jambes écartées sur les côtés. Pousse doucement les talons dans le sol et bascule le buste vers l’avant en contrôlant, puis remonte lentement. Progression avancée à faire d’abord assis, puis au sol.', [sit({lL: [[40, 82], [22, 90]], lR: [[80, 82], [98, 90]]}), sit({lL: [[40, 82], [22, 90]], lR: [[80, 82], [98, 90]], neck: [66, 60], head: [74, 70]})], ['Pousse doucement les talons.', 'Bascule le buste en contrôlant.', 'Remonte lentement en expirant.'], {lv: 2}),
+    /* Circuit 4 */
+    M('mc_assis_pied_rot', 'M.A.C. 4 : assis, pied sur le genou, rotation du buste', 'Assis au sol, une jambe ouverte sur le côté, l’autre genou plié vers l’intérieur, mini-ballon contre la poitrine. Tourne lentement le buste vers le genou plié en t’enroulant, puis pivote vers l’autre côté. Aucune douleur au genou ou à la hanche. Matériel : mini-ballon.', [sit({lL: [[44, 80], [56, 86]], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]}), sit({lL: [[44, 80], [56, 86]], neck: [52, 54], head: [46, 60], aL: [[52, 56], [60, 52]], aR: [[68, 56], [60, 52]]})], ['Tourne en t’enroulant doucement.', 'Pousse le genou dans le pied opposé.', 'Aucune douleur au genou ni à la hanche.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_planche_corebar', 'M.A.C. 4 : planche et bâton autour de la tête', 'En planche sur les avant-bras, cuisses posées sur 2 coussins. Une main tient le bâton : monte-le du côté de l’épaule opposée, passe derrière la tête, puis dans le dos vers les omoplates. Inverse. Matériel : coussins, demi-barre.', [pl(), pl({aR: [[40, 40], [44, 28]]}), pl({aR: [[50, 54], [58, 60]]})], ['Gaine le corps, reste grand.', 'Passe le bâton derrière la tête.', 'Puis dans le dos, lentement.'], {bi: true, lv: 2, d: [30, 40, 50]}),
+    M('mc_lateral_corebar', 'M.A.C. 4 : appui latéral et grande rotation du bras', 'En appui sur un avant-bras, bassin levé, une jambe tendue devant. Fais un grand cercle lent avec l’autre bras (bâton en main), la paume passe du sol au ciel. Change de côté. Matériel : demi-barre.', [ly({hip: [58, 78], aR: [[42, 66], [54, 54]]}), ly({hip: [58, 78], aR: [[34, 54], [24, 40]]})], ['Grand cercle lent avec le bras libre.', 'Bassin levé, corps long.', 'Puis dans l’autre sens.'], {bi: true, lv: 2, d: [30, 40, 50]}),
+    M('mc_pont_corebar', 'M.A.C. 4 : pont, genoux qui s’ouvrent, bâton en arc', 'Allongé sur le dos, genoux pliés, bâton tenu bras tendus au-dessus de la tête. Monte le bassin, ouvre les genoux vers l’extérieur sans bouger les pieds et trace un arc avec le bâton au ras du sol. Alterne. Matériel : demi-barre.', [ly({hip: [58, 72], lL: [[72, 66], [80, 86]], lR: [[76, 68], [84, 86]]}), ly({hip: [58, 72], lL: [[66, 64], [80, 86]], lR: [[84, 68], [84, 86]]})], ['Monte le bassin, serre les fesses.', 'Ouvre un genou, trace l’arc.', 'Alterne en contrôlant.'], {lv: 2}),
+    M('mc_poignets_bar', 'M.A.C. 4 : poignets avec bâton', 'À genoux ou debout, bâton tenu aux extrémités. Fais des cercles de poignets, bras tendus ou pliés, prise devant puis derrière l’avant-bras. Rapproche les mains si c’est trop dur. Matériel : demi-barre.', [mf({aL: [[44, 44], [34, 40]], aR: [[76, 44], [86, 40]]}), mf({aL: [[44, 44], [34, 50]], aR: [[76, 44], [86, 50]]})], ['Cercles de poignets lents.', 'Change de prise.', 'Rapproche les mains si besoin.'], {step: 1, hold: 0.1, d: [30, 40, 50]}),
+    M('mc_genoux_corebar', 'M.A.C. 4 : cercles de bâton à genoux', 'À genoux, bassin levé en serrant les fesses, bâton à l’horizontale. Fais pivoter la pointe vers le sol, puis devant le visage, derrière la tête, avant de tendre le bras. Enchaîne, puis change de côté. Matériel : demi-barre.', [kn({aL: [[54, 48], [44, 36]], aR: [[58, 48], [62, 36]]}), kn({aL: [[50, 34], [40, 22]], aR: [[60, 34], [66, 22]]})], ['Fais pivoter la pointe du bâton.', 'Passe devant, puis derrière la tête.', 'Enchaîne les cercles lents.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_fente_marche', 'M.A.C. 4 : fente, genou levé puis pas en avant', 'En fente avec les mains qui se tiennent à un appui au sol. Monte le genou avant en serrant la fesse arrière, tends la jambe, pose le pied devant et déplace le corps vers l’avant en fléchissant le torse. Inverse la séquence.', [lg(), lg({hip: [60, 60], neck: [70, 46], head: [78, 42], lR: [[44, 86], [28, 90]], lL: [[86, 64], [100, 78]]})], ['Monte le genou, serre la fesse.', 'Pose le pied devant, avance le corps.', 'Reviens et recommence.'], {bi: true, lv: 2, d: [30, 40, 50]}),
+    /* Circuit 5 : espalier */
+    M('mc_cou_espalier', 'M.A.C. 5 : rotation de tête contre résistance', 'Debout face à un support fixe (espalier, barre), genoux souples. Tourne lentement la tête en tirant légèrement du côté de la rotation et en poussant de l’autre : une force très faible. Matériel : espalier ou support fixe.', [mf({head: [54, 19], aL: [[48, 24], [46, 12]], aR: [[72, 24], [74, 12]]}), mf({head: [66, 19], aL: [[48, 24], [46, 12]], aR: [[72, 24], [74, 12]]})], ['Tourne la tête, force très légère.', 'Reviens au centre en expirant.', 'Change de côté.'], {step: 2, d: [30, 40, 50]}),
+    M('mc_lateral_espalier', 'M.A.C. 5 : inclinaison latérale à l’espalier', 'À côté de l’espalier, saisis-le en haut et en bas. Pousse dans le bras du bas et tire dans celui du haut en abaissant les omoplates, puis tourne lentement le torse vers l’intérieur et l’extérieur. Matériel : espalier.', [mf({head: [48, 24], neck: [54, 30], aL: [[40, 20], [38, 8]], aR: [[64, 46], [62, 62]]}), mf({head: [60, 22], neck: [58, 30], aL: [[40, 20], [38, 8]], aR: [[64, 46], [62, 62]]})], ['Pousse en bas, tire en haut, doucement.', 'Tourne le torse lentement.', 'Inspire en ouvrant, expire en fermant.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_fente_espalier', 'M.A.C. 5 : fente reculée face à l’espalier', 'Face à l’espalier, saisis-le en haut et en bas, jambes fléchies. Recule une jambe puis ramène la jambe fléchie de l’autre côté, avec beaucoup de contrôle. Inverse, essaie d’agrandir l’amplitude. Change de côté. Matériel : espalier.', [mf({lL: [[56, 74], [55, 92]], lR: [[64, 74], [65, 92]]}), lg({aL: [[52, 24], [54, 10]], aR: [[68, 40], [66, 54]]})], ['Recule une jambe, reste fluide.', 'Amène l’autre genou de côté.', 'Agrandis peu à peu l’amplitude.'], {bi: true, d: [30, 40, 50]}),
+    M('mc_flow_espalier', 'M.A.C. 5 : enchaînement à l’espalier', 'Face à l’espalier, mains tendues devant toi. Monte le genou vers la poitrine, ouvre-le par-dessus une chaise imaginaire, croise la jambe derrière, bascule en arrière jambe tendue, puis assois-toi sur la cheville croisée. Enchaînement avancé. Matériel : espalier.', [mf({lR: [[70, 60], [66, 76]]}), mf({lR: [[84, 60], [96, 74]]}), mf({lR: [[40, 80], [30, 92]]}), mf({hip: [60, 64], lL: [[56, 80], [55, 92]], lR: [[66, 64], [54, 74]], neck: [58, 40], head: [58, 30]})], ['Monte le genou, ouvre-le sur le côté.', 'Croise la jambe derrière, bascule.', 'Remonte en poussant avec la jambe d’appui.'], {lv: 2, bi: true, d: [40, 50, 60], step: 1.5}),
+    /* Circuit 6 : debout, flow de bras */
+    M('mc_bras_arriere', 'M.A.C. 6 : bras en arrière, flexion et remontée', 'Debout, un pied devant l’autre. Inspire en levant les bras (pouces vers l’arrière), puis expire en fléchissant le dos et les jambes pendant que les bras tendus passent le long du corps vers l’arrière. Remonte en inspirant.', [mf(Object.assign({lL: [[60, 74], [56, 92]], lR: [[70, 74], [80, 92]]}, AUP)), mf({lL: [[60, 74], [56, 92]], lR: [[70, 74], [80, 92]], neck: [72, 44], head: [82, 40], aL: [[60, 60], [40, 66]], aR: [[62, 62], [42, 68]]})], ['Lève les bras en inspirant.', 'Descends en expirant, bras en arrière.', 'Remonte en douceur.'], {step: 2.2, d: [40, 50, 60]}),
+    M('mc_paumes', 'M.A.C. 6 : paumes vers le ciel, cercle de bras', 'Debout, un pied devant l’autre, paumes vers le ciel. Expire en fléchissant dos et jambes, mains vers le ventre, puis ouvre les bras en cercle en gardant les paumes vers le ciel et redresse-toi en inspirant.', [mf(Object.assign({lL: [[60, 74], [56, 92]], lR: [[70, 74], [80, 92]]}, ASD)), mf({lL: [[60, 74], [56, 92]], lR: [[70, 74], [80, 92]], neck: [72, 44], head: [82, 40], aL: [[62, 60], [60, 70]], aR: [[64, 62], [62, 72]]})], ['Paumes vers le ciel tout du long.', 'Ouvre les bras en cercle en remontant.', 'Reste fluide.'], {step: 2.2, d: [40, 50, 60]}),
+    M('mc_flow_rot', 'M.A.C. 6 : le même mouvement, avec rotation', 'Même enchaînement, mais en tournant le tronc d’un côté puis de l’autre. Ça demande de la coordination : va très lentement.', [mf(Object.assign({neck: [56, 28], head: [56, 18]}, ASD)), mf(Object.assign({neck: [64, 28], head: [64, 18]}, ASD))], ['Tourne le tronc, bras ouverts.', 'Reste lent, cherche la coordination.', 'Change de côté.'], {lv: 2, step: 2.2}),
+    M('mc_un_bras', 'M.A.C. 6 : un seul bras à la fois', 'Même séquence, mais un bras à la fois. L’autre paume reste tournée vers le ciel, comme si tu portais un bol plein d’eau sans en perdre une goutte.', [mf({aL: [[52, 24], [54, 10]], aR: [[70, 46], [76, 48]]}), mf({aL: [[42, 29], [26, 29]], aR: [[70, 46], [76, 48]]})], ['Un seul bras bouge.', 'L’autre paume reste vers le ciel.', 'Pas une goutte d’eau perdue.'], {bi: true, lv: 2, d: [30, 40, 50]}),
+    /* Circuit bureau et circuit 7 : bandes élastiques */
+    M('mc_bande_ouvrir', 'M.A.C. bureau : ouvrir les bras avec la bande', 'Assis ou debout, une bande élastique dans chaque main (légère tension). Inspire en ouvrant les bras sur les côtés le plus loin possible sans forcer, expire en revenant. Matériel : bande élastique orange ou jaune.', [sit({aL: [[50, 56], [46, 44]], aR: [[70, 56], [74, 44]]}), sit({aL: [[42, 50], [24, 50]], aR: [[78, 50], [96, 50]]})], ['Ouvre les bras loin sur les côtés.', 'Reviens en expirant.', 'Épaules basses.'], {step: 1.6}),
+    M('mc_bande_haut', 'M.A.C. bureau : bande au-dessus de la tête', 'Assis, bande dans chaque main. Monte la bande au-dessus de la tête, puis descends bras tendus vers l’arrière en serrant les fesses pour ne pas cambrer. Matériel : bande élastique.', [sit({aL: [[52, 56], [54, 44]], aR: [[68, 56], [66, 44]]}), sit(Object.assign({}, AUP)), sit({aL: [[48, 62], [38, 72]], aR: [[72, 62], [82, 72]], neck: [60, 46]})], ['Monte la bande au-dessus de la tête.', 'Descends bras tendus vers l’arrière.', 'Serre les fesses, ne cambre pas.'], {step: 2}),
+    M('mc_bande_tete', 'M.A.C. bureau : cercles de tête, bande dans le dos', 'Assis au bord d’une chaise, bande passée dans le dos au niveau des omoplates. Grandis-toi, tends les bras en poussant dans la bande, puis fais de lents cercles de tête en suivant du regard. Matériel : bande élastique.', [sit({head: [54, 34], aL: [[48, 58], [40, 66]], aR: [[72, 58], [80, 66]]}), sit({head: [66, 34], aL: [[48, 58], [40, 66]], aR: [[72, 58], [80, 66]]})], ['Pousse dans la bande, bras tendus.', 'Cercles de tête lents.', 'Le regard suit la tête.'], {cyc: true, step: 1.3}),
+    M('mc_bande_rot', 'M.A.C. bureau : rotation du buste, bande au-dessus de la tête', 'Assis, bande tenue large au-dessus de la tête. Pivote lentement le buste en gardant la sensation d’ouverture dans la poitrine et les épaules, puis de l’autre côté. Matériel : bande élastique.', [sit(Object.assign({neck: [56, 46], head: [56, 36]}, AUP)), sit(Object.assign({neck: [64, 46], head: [64, 36]}, AUP))], ['Pivote lentement le buste.', 'Poitrine et épaules ouvertes.', 'Change de côté.'], {step: 2}),
+    M('mc_chaise_fente', 'M.A.C. 7 : pied sur la chaise, fente et rotation', 'Debout face à une chaise, un pied dessus, mains derrière la tête. Serre la fesse de la jambe au sol, déplace le bassin vers l’avant en pliant la jambe arrière et en te grandissant. En bas, pivote d’un côté puis de l’autre. Matériel : chaise stable.', [lg({lL: [[70, 66], [78, 78]], lR: [[48, 76], [42, 92]], aL: [[52, 30], [58, 22]], aR: [[68, 30], [62, 22]]}), lg({lL: [[70, 66], [78, 78]], lR: [[48, 76], [42, 92]], neck: [66, 42], head: [70, 32], aL: [[52, 30], [58, 22]], aR: [[68, 30], [62, 22]]})], ['Avance le bassin, grandis-toi.', 'En bas, pivote d’un côté puis de l’autre.', 'Repousse pour remonter.'], {bi: true, lv: 2, d: [30, 40, 50]}),
+    /* Automassages : outils (balle, bâton, canne, rouleau), gestes lents */
+    M('am_pied', 'Automassage : voûte plantaire', 'Debout ou assis, un pied sur une balle de massage ou un bâton. Avant l’effort : va-et-vient rapides et peu appuyés. Après : pression lente et profonde dans le sens de la longueur. Matériel : balle de massage ou bâton.', [kn(), kn({lL: [[74, 82], [70, 92]]})], ['Fais rouler le pied sur la balle.', 'Pression lente et profonde.', 'Respire en relâchant à l’expiration.'], {bi: true, d: [40, 50, 60]}),
+    M('am_mollet', 'Automassage : mollet et tendon d’Achille', 'Assis au sol, une jambe pliée. Masse tout le mollet avec le bâton, sous différents angles, ou sur le rouleau en bougeant la cheville. Matériel : bâton ou rouleau.', [sit({lR: [[76, 80], [92, 88]]}), sit({lR: [[76, 80], [98, 84]]})], ['Roule lentement sur le mollet.', 'Change d’angle de temps en temps.', 'Souffle long.'], {bi: true, d: [40, 50, 60]}),
+    M('am_cuisse_arriere', 'Automassage : arrière des cuisses', 'Assis sur un rouleau, fais rouler d’avant en arrière doucement en respirant, ou transversalement. Après l’effort, tu peux utiliser une canne de massage allongé sur le dos. Matériel : rouleau ou canne.', [sit({lL: [[40, 80], [22, 88]], lR: [[80, 80], [98, 88]]}), sit({lL: [[40, 84], [24, 90]], lR: [[80, 84], [96, 90]], hip: [58, 78]})], ['Roule doucement d’avant en arrière.', 'Respire profondément.', 'Ralentis sur les zones sensibles.'], {d: [40, 50, 60]}),
+    M('am_quadriceps', 'Automassage : devant des cuisses', 'Allongé sur le ventre, rouleau sous les cuisses. Avec les bras, fais-le rouler du bassin jusqu’aux genoux, jambe tendue ou pliée. Ou assis contre un mur avec le bâton. Matériel : rouleau ou bâton.', [ly({lL: [[74, 86], [88, 88]], lR: [[78, 87], [92, 88]]}), ly({lL: [[78, 86], [92, 88]], lR: [[82, 87], [96, 88]]})], ['Roule du bassin vers les genoux.', 'Pression progressive.', 'Reste lent, souffle régulier.'], {d: [40, 50, 60]}),
+    M('am_fessier', 'Automassage : fessier et hanche', 'Pose une fesse sur une balle (petite ou grosse) ou sur le rouleau et fais de petits mouvements, ou bouge la hanche doucement (automassage + mobilisation). Matériel : balle de massage ou rouleau.', [ly({lR: [[70, 66], [78, 80]]}), ly({lR: [[64, 60], [84, 66]]})], ['Cherche la zone de tension.', 'Bouge la hanche doucement.', 'Souffle long, relâche à l’expiration.'], {bi: true, d: [40, 50, 60]}),
+    M('am_adducteurs', 'Automassage : intérieur de la cuisse', 'Allongé sur le ventre, une jambe pliée sur le côté, intérieur de la cuisse sur le rouleau ou sur une grosse balle. Roule doucement ou fais un mouvement transversal. Matériel : rouleau ou grosse balle.', [ly({lR: [[72, 80], [84, 86]]}), ly({lR: [[76, 80], [90, 84]]})], ['Roule doucement sur l’intérieur de la cuisse.', 'Pression moyenne.', 'Change de côté ensuite.'], {bi: true, d: [40, 50, 60]}),
+    M('am_dos', 'Automassage : bas du dos et paravertébraux', 'Assis à genoux ou sur une chaise, place le bâton dans le dos au niveau lombaire et masse en glissant. Pour le haut du dos, place-le au creux des coudes pliés. Matériel : bâton ou canne.', [kn(), kn({neck: [58, 40], aL: [[40, 60], [48, 64]], aR: [[40, 62], [50, 66]]})], ['Glisse le bâton le long du dos.', 'Pression douce et régulière.', 'Respire profondément.'], {d: [40, 50, 60]}),
+    M('am_epaule', 'Automassage : épaule et omoplate', 'Bâton dans le dos sur l’épaule droite, main gauche qui le rattrape dans le dos. Masse de la nuque à l’épaule en passant sur l’omoplate, puis entre les omoplates. Change de côté. Matériel : bâton ou canne.', [kn({aL: [[44, 50], [50, 36]], aR: [[40, 60], [52, 62]]}), kn({aL: [[40, 48], [46, 32]], aR: [[40, 60], [52, 62]]})], ['Masse de la nuque à l’épaule.', 'Passe sur l’omoplate.', 'Change de côté.'], {bi: true, d: [40, 50, 60]}),
+    M('am_nuque', 'Automassage : nuque et cou', 'Allongé sur le dos ou assis, fais glisser lentement une canne le long de la nuque et du cou. Tu peux aussi glisser les doigts en tirant sur les tissus. Matériel : canne de massage (facultatif).', [sit({head: [60, 36]}), sit({head: [62, 34]})], ['Glisse lentement le long de la nuque.', 'Pression douce.', 'Relâche la mâchoire.'], {d: [30, 40, 50]}),
+    M('am_pec', 'Automassage : poitrine et grand dorsal', 'Allongé sur le côté, rouleau sous l’aisselle : pivote le torse vers l’avant. Ou allongé sur le dos, glisse la canne de haut en bas sur la poitrine. Matériel : rouleau ou canne.', [ly({aR: [[34, 70], [30, 56]]}), ly({aR: [[34, 76], [24, 70]]})], ['Pivote doucement le torse.', 'Glisse de haut en bas sur la poitrine.', 'Souffle lent.'], {bi: true, d: [40, 50, 60]}),
+    M('am_bras', 'Automassage : bras et avant-bras', 'Assis en tailleur contre un mur, passe le bâton sur le biceps, le triceps et la face externe de l’avant-bras. Ou fais rouler le triceps contre une balle posée au mur. Matériel : bâton ou balle de massage.', [sit({aL: [[50, 62], [46, 74]], aR: [[74, 56], [86, 62]]}), sit({aL: [[50, 62], [46, 74]], aR: [[76, 54], [90, 58]]})], ['Glisse le bâton sur tout le bras.', 'Passe du biceps au triceps.', 'Souffle long.'], {bi: true, d: [40, 50, 60]})
+  );
   MOBEX.forEach((e) => { EX.push(e); EXBY[e.id] = e; if (DYNAMIC.indexOf(e.id) < 0) DYNAMIC.push(e.id); });
 
   window.MOB = [
     {id: 'echauffement', n: 'Échauffement', t: 'Échauffement avant séance', dur: [5, 8, 10], dt: 8, norelax: true, d: 'Pour préparer le corps avant du sport ou une séance : un peu de cardio léger, puis des mouvements amples et contrôlés, sans relaxation à la fin.', note: 'Les revues scientifiques privilégient des mouvements dynamiques et amples avant l’effort : les étirements tenus longtemps juste avant peuvent réduire la performance.', ids: ['genoux', 'mob_talons', 'mob_bras', 'mob_hanches', 'mob_swing', 'mob_thoracique', 'mob_ver', 'mob_inchworm', 'squat', 'mob_pointes']},
     {id: 'recup', n: 'Récupération', t: 'Mobilité de récupération', dur: [10, 15, 20], dt: 15, d: 'Après une séance : des mouvements lents, de la respiration et un retour au calme pour redescendre en douceur.', note: 'Honnêtement, les études ne montrent pas de baisse nette des courbatures grâce à ce type de retour au calme. Il sert surtout à ralentir le rythme et à se sentir mieux.', ids: ['tada', 'mob_nuque', 'mob_haussements', 'mob_flexion', 'chatvache', 'mob_enfant', 'mob_bascule', 'mob_genoux', 'mob_ouverture']},
     {id: 'amplitude', n: 'Amplitude', t: 'Gagner en amplitude', dur: [10, 15, 20, 30], dt: 15, d: 'Un court échauffement dynamique, puis des étirements tenus et progressifs : arrière de cuisse, hanches, mollets, poitrine.', note: 'Les revues montrent que les étirements tenus donnent de bons gains de souplesse à condition de les répéter souvent, idéalement 5 jours par semaine, pendant plusieurs semaines.', ids: ['mob_bras', 'mob_hanches', 'mob_swing', 'mob_ischio', 'mob_flechisseur', 'mob_mollet', 'mob_fig4', 'mob_ouverture', 'mob_enfant']},
+    {id: 'mac', n: 'M.A.C. complet', t: 'M.A.C. : mobilisations contrôlées', dur: [10, 15, 20, 30], dt: 15, d: 'Un enchaînement lent et précis, à quatre pattes, au sol, puis debout : tête, colonne, épaules, hanches. Le souffle suit le mouvement.', note: 'Inspiré de la méthode M.A.C. de Christophe Carrio : peu de vitesse, beaucoup de contrôle, amplitude progressive.', ids: ['mac_tete', 'mac_chien', 'mac_fil', 'mac_jambe', 'mac_hanche_ouverte', 'mac_bras_couche', 'mac_hanche_couche', 'mac_assis_hanche', 'mac_fente', 'mac_squat', 'mac_talons']},
+    {id: 'mac_bas', n: 'M.A.C. bas', t: 'M.A.C. : hanches et jambes', dur: [10, 15, 20], dt: 10, d: 'Hanches, bassin et jambes, surtout au sol et à quatre pattes.', note: 'Inspiré de la méthode M.A.C. de Christophe Carrio.', ids: ['mac_hanche_couche', 'mac_hanche_ouverte', 'mac_jambe', 'mac_assis_hanche', 'mac_fente', 'mac_squat', 'mac_chien']},
+    {id: 'mac_haut', n: 'M.A.C. haut', t: 'M.A.C. : nuque, épaules et dos', dur: [10, 15, 20], dt: 10, d: 'Nuque, épaules, colonne et thorax, en douceur.', note: 'Inspiré de la méthode M.A.C. de Christophe Carrio.', ids: ['mac_cou', 'mac_tete', 'mac_fil', 'mac_bras_couche', 'mac_talons', 'mac_chien']},
+    {id: 'mac1', n: 'Circuit 1', t: 'M.A.C. : circuit 1', dur: [10, 15, 20], dt: 10, d: 'Au sol et assis, avec coussins et mini-ballon : jambes, bassin, épaules, colonne et hanches.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Matériel : 2 coussins d’équilibre, mini-ballon.', ids: ['mc_ext_jambes', 'mc_assis_tete_ball', 'mc_assis_torse_ball', 'mc_fente_flexion', 'mc_marche_reflexe', 'mac_bras_couche', 'mac_hanche_couche', 'mac_chien', 'mc_pont_cercle', 'mac_talons', 'mc_cheville']},
+    {id: 'mac2', n: 'Circuit 2', t: 'M.A.C. : circuit 2', dur: [10, 15, 20], dt: 10, d: 'À quatre pattes : tête, colonne, épaules et hanches, avec une demi-barre.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Matériel : demi-barre ou bâton léger.', ids: ['mac_tete', 'mac_chien', 'mac_fil', 'mac_jambe', 'mc_corebar_epaule', 'mc_corebar_tete', 'mac_hanche_ouverte', 'mc_pompe_flow']},
+    {id: 'mac3', n: 'Circuit 3', t: 'M.A.C. : circuit 3', dur: [10, 15, 20], dt: 10, d: 'Avec bandes élastiques et assis sur coussins : épaules, hanches, buste.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Matériel : bandes élastiques, coussins, demi-barre.', ids: ['mc_bandes_assis', 'mc_bandes_fente_bras', 'mc_bandes_fente_rot', 'mc_assis_jambe_cote', 'mc_assis_deux_jambes']},
+    {id: 'mac4', n: 'Circuit 4', t: 'M.A.C. : circuit 4', dur: [10, 15, 20], dt: 15, d: 'Hanches, épaules et gainage avec la demi-barre, jusqu’à des enchaînements plus avancés.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Niveau intermédiaire à avancé. Matériel : demi-barre, coussins, mini-ballon.', ids: ['mc_assis_pied_rot', 'mc_planche_corebar', 'mc_lateral_corebar', 'mc_pont_corebar', 'mc_poignets_bar', 'mc_genoux_corebar', 'mc_fente_marche']},
+    {id: 'mac5', n: 'Circuit 5', t: 'M.A.C. : circuit 5', dur: [10, 15, 20], dt: 10, d: 'Debout, avec un espalier ou un support fixe : nuque, squat profond, flancs, hanches.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Matériel : espalier ou support fixe.', ids: ['mc_cou_espalier', 'mac_squat', 'mc_lateral_espalier', 'mc_fente_espalier', 'mc_flow_espalier']},
+    {id: 'mac6', n: 'Circuit 6', t: 'M.A.C. : circuit 6', dur: [10, 15, 20], dt: 10, d: 'Debout, sans matériel : des enchaînements fluides de bras, de dos et de jambes.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Demande de la coordination.', ids: ['mc_bras_arriere', 'mc_paumes', 'mc_flow_rot', 'mc_un_bras']},
+    {id: 'mac7', n: 'Bureau / C7', t: 'M.A.C. : circuit bureau et circuit 7', dur: [8, 10, 15], dt: 10, d: 'Pour les journées assises : bandes élastiques, épaules, haut du dos, buste, puis une fente sur chaise.', note: 'Circuits du livre M.A.C. (Christophe Carrio), adaptés en mes mots. Matériel : bande élastique, chaise.', ids: ['mc_bande_ouvrir', 'mc_bande_haut', 'mc_bande_tete', 'mc_bande_rot', 'mc_chaise_fente']},
+    {id: 'auto', n: 'Automassages', t: 'Automassages (M.A.C. + outils)', dur: [10, 15, 20], dt: 15, d: 'Pieds, jambes, bassin, dos, épaules, nuque, poitrine, bras : avec balle, bâton, canne ou rouleau.', note: 'Du livre M.A.C. (Christophe Carrio), adapté en mes mots. Avant l’effort : rapide et léger. Après : lent et profond. Jamais de douleur vive.', ids: ['am_pied', 'am_mollet', 'am_cuisse_arriere', 'am_quadriceps', 'am_fessier', 'am_adducteurs', 'am_dos', 'am_epaule', 'am_nuque', 'am_pec', 'am_bras']},
     {id: 'reveil', n: 'Réveil', t: 'Réveil du corps', d: 'Pour bien commencer la journée : nuque, épaules, buste, hanches, chevilles. Douce, de la tête aux pieds.', ids: ['tada', 'mob_nuque', 'mob_haussements', 'mob_bras', 'mob_thoracique', 'mob_lateral', 'mob_hanches', 'mob_accroupi', 'mob_pointes', 'mob_flexion']},
     {id: 'bureau', n: 'Bureau', t: 'Nuque, épaules et poignets', d: 'Pour détendre le haut du corps après des heures assis ou devant un écran.', ids: ['mob_nuque', 'mob_nuque_rot', 'mob_haussements', 'mob_bras', 'mob_poignets', 'mob_thoracique', 'mob_lateral', 'mob_flexion']},
     {id: 'dos', n: 'Dos', t: 'Dos et colonne', d: 'Assouplir toute la colonne : enroulement, inclinaisons, rotations, puis au sol.', ids: ['tada', 'mob_flexion', 'mob_lateral', 'mob_thoracique', 'chatvache', 'mob_bascule', 'mob_genoux']},
@@ -3965,13 +4085,14 @@ document.addEventListener('visibilitychange', () => {
   };
   window.renderMobPane = function () {
     const z = MOB.find((x) => x.id === S.mobz) || MOB[0];
-    const zb = (x) => '<button data-mz="' + x.id + '" aria-pressed="' + (x.id === z.id) + '" class="' + (x.id === z.id ? 'on' : '') + '">' + x.n + '</button>', PRE = ['echauffement', 'recup', 'amplitude'];
-    const zs = {pre: MOB.filter((x) => PRE.indexOf(x.id) >= 0).map(zb).join(''), rest: MOB.filter((x) => PRE.indexOf(x.id) < 0).map(zb).join('')};
+    const zb = (x) => '<button data-mz="' + x.id + '" aria-pressed="' + (x.id === z.id) + '" class="' + (x.id === z.id ? 'on' : '') + '">' + x.n + '</button>', PRE = ['echauffement', 'recup', 'amplitude', 'mac', 'mac_bas', 'mac_haut'], CIR = ['mac1', 'mac2', 'mac3', 'mac4', 'mac5', 'mac6', 'mac7', 'auto'];
+    const zs = {pre: MOB.filter((x) => PRE.indexOf(x.id) >= 0).map(zb).join(''), cir: MOB.filter((x) => CIR.indexOf(x.id) >= 0).map(zb).join(''), rest: MOB.filter((x) => PRE.indexOf(x.id) < 0 && CIR.indexOf(x.id) < 0).map(zb).join('')};
     const opts = z.dur || [10, 15, 20, 25, 30]; if (opts.indexOf(S.mobT) < 0) S.mobT = z.dt || opts[0];
     const du = opts.map((d) => '<button class="chip' + (S.mobT === d ? ' on' : '') + '" data-mt="' + d + '" aria-pressed="' + (S.mobT === d) + '">' + d + '<small>min</small></button>').join('');
     const lv = LEVELS.map((l) => '<button data-lv="' + l.id + '" aria-pressed="false">' + l.n + '</button>').join('');
     $('#pane').innerHTML = '<section class="card" aria-label="Mobilité"><p style="margin:0">Des mouvements lents pour rendre les articulations plus libres : on bouge sans forcer, en respirant. La voix te guide pas à pas.</p>' +
       '<div><p class="lbl">Séances ciblées</p><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="c-mz">' + zs.pre + '</div></div>' +
+      '<div><p class="lbl">Livre M.A.C. : circuits et automassages</p><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="c-mz3">' + zs.cir + '</div></div>' +
       '<div><p class="lbl">Zone du corps</p><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="c-mz2">' + zs.rest + '</div></div>' +
       '<div><p style="margin:0"><b>' + z.t + '</b></p><p class="note" style="margin:4px 0 0">' + z.d + '</p>' + (z.note ? '<p class="note" style="margin:6px 0 0"><em>' + z.note + '</em></p>' : '') + '</div>' +
       '<div><p class="lbl">Durée</p><div class="chips" style="grid-template-columns:repeat(' + opts.length + ',1fr)" id="c-mt">' + du + '</div></div>' +
@@ -3990,7 +4111,581 @@ document.addEventListener('visibilitychange', () => {
 </script>
 <style>
 /* Mobilité : 9 zones lisibles, noms complets sur deux lignes si besoin */
-#c-mz,#c-mz2{gap:6px}
-#c-mz button,#c-mz2 button{font-size:12px;line-height:1.15;padding:11px 2px;min-height:44px;white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.01em}
+#c-mz,#c-mz2,#c-mz3{gap:6px}
+#c-mz button,#c-mz2 button,#c-mz3 button{font-size:12px;line-height:1.15;padding:11px 2px;min-height:44px;white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.01em}
 </style>
+<style>
+/* Silhouettes : corps plein, profondeur, poses fantômes et articulation mise en valeur */
+svg.mo{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 5%,transparent),color-mix(in srgb,var(--acc) 11%,transparent));border-radius:14px}
+svg.mo .gr{stroke:currentColor;opacity:.22}
+svg.mo .sh{fill:currentColor;opacity:.10;stroke:none}
+svg.mo .gh{stroke:var(--acc);opacity:.14;stroke-width:3}
+svg.mo .gh2{fill:none;stroke:var(--acc);opacity:.14;stroke-width:3}
+svg.mo .fr{stroke:var(--acc);opacity:.42}
+svg.mo .nr{stroke:var(--acc)}
+svg.mo .tor{stroke:var(--acc);fill:none}
+svg.mo .hl{stroke:#fff;opacity:.28;fill:none}
+svg.mo .hd{fill:var(--acc2);stroke:none}
+svg.mo .ex{fill:var(--acc2);stroke:none}
+svg.mo .halo{fill:none;stroke:var(--acc2);stroke-width:1.6}
+@media (prefers-reduced-motion:no-preference){svg.mo .halo{animation:moPulse 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes moPulse{0%,100%{opacity:.9;transform:scale(.8)}50%{opacity:.25;transform:scale(1.35)}}
+</style>
+<script>
+/* ===== Silhouettes, 3e version ===== */
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const f1 = (v) => v.toFixed(1);
+  const LIMBS = [[1, 5, 'fr', 6.2], [5, 6, 'fr', 4.8], [2, 9, 'fr', 8], [9, 10, 'fr', 5.6], [2, 7, 'nr', 8.4], [7, 8, 'nr', 6], [1, 3, 'nr', 6.6], [3, 4, 'nr', 5]];
+  function focusOf(K) { /* l’articulation qui bouge le plus : elle reçoit un halo */
+    let best = 4, bv = -1;
+    [0, 4, 6, 8, 10, 3, 5, 7, 9].forEach((i) => {
+      let tot = 0;
+      for (let k = 1; k < K.length; k++) tot += Math.hypot(K[k][i][0] - K[k - 1][i][0], K[k][i][1] - K[k - 1][i][1]);
+      if (tot > bv + 6) { bv = tot; best = i; }
+    });
+    return best;
+  }
+  function ghost(P) {
+    const q = (i) => f1(P[i][0]) + ',' + f1(P[i][1]);
+    return '<polyline class="gh" points="' + q(1) + ' ' + q(11) + ' ' + q(2) + '"/><polyline class="gh" points="' + q(1) + ' ' + q(3) + ' ' + q(4) + '"/><polyline class="gh" points="' + q(1) + ' ' + q(5) + ' ' + q(6) + '"/><polyline class="gh" points="' + q(2) + ' ' + q(7) + ' ' + q(8) + '"/><polyline class="gh" points="' + q(2) + ' ' + q(9) + ' ' + q(10) + '"/><circle class="ex" opacity=".14" cx="' + f1(P[0][0]) + '" cy="' + f1(P[0][1]) + '" r="6.5"/>';
+  }
+  moSVG = function (ex) {
+    if (!ex._tl) moBuild(ex);
+    const K = ex._tl.K, P = MO_REDUCED ? K[K.length - 1] : moPose(ex, 0);
+    const xs = (ex.x || []).map((l) => '<polyline points="' + l + '" stroke="currentColor" stroke-width="3" opacity=".4"/>').join('');
+    const fo = focusOf(K);
+    const gh = K.length > 1 ? ghost(K[0]) + ghost(K[K.length - 1]) : '';
+    const limbs = LIMBS.map((l) => '<line class="' + l[2] + '" stroke-width="' + l[3] + '" x1="0" y1="0" x2="0" y2="0"/>').join('');
+    const svg = '<svg class="mo" data-id="' + ex.id + '" data-f="' + fo + '" viewBox="0 0 120 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<ellipse class="sh" cx="60" cy="95" rx="34" ry="2.6"/><line class="gr" x1="6" y1="94" x2="114" y2="94" stroke-width="1.6"/>' + xs + gh +
+      limbs.slice(0, 0) + LIMBS.slice(0, 4).map((l) => '<line class="' + l[2] + '" stroke-width="' + l[3] + '" x1="0" y1="0" x2="0" y2="0"/>').join('') +
+      '<polyline class="tor" stroke-width="12.5" points="0,0 0,0 0,0"/><polyline class="hl" stroke-width="3" points="0,0 0,0 0,0"/>' +
+      LIMBS.slice(4).map((l) => '<line class="' + l[2] + '" stroke-width="' + l[3] + '" x1="0" y1="0" x2="0" y2="0"/>').join('') +
+      '<circle class="ex" r="3.1"/><circle class="ex" r="3.1"/><line class="nr" stroke-width="4" x1="0" y1="0" x2="0" y2="0"/><circle class="hd" r="6.8"/><circle class="halo" r="5"/></svg>';
+    return svg;
+  };
+  moApply = function (svg, P) {
+    if (!svg._r) {
+      const ls = Array.from(svg.querySelectorAll('line:not(.gr)'));
+      svg._r = {l: ls.filter((x) => !x.classList.contains('nr') || x.getAttribute('stroke-width') !== '4'), neck: ls.find((x) => x.classList.contains('nr') && x.getAttribute('stroke-width') === '4'), tor: svg.querySelector('.tor'), hl: svg.querySelector('.hl'), ex: Array.from(svg.querySelectorAll('circle.ex')).filter((c) => !c.hasAttribute('opacity')), hd: svg.querySelector('.hd'), halo: svg.querySelector('.halo'), f: +svg.dataset.f};
+    }
+    const r = svg._r;
+    r.l.forEach((el, i) => {
+      const d = LIMBS[i]; if (!d) return;
+      el.setAttribute('x1', f1(P[d[0]][0])); el.setAttribute('y1', f1(P[d[0]][1]));
+      el.setAttribute('x2', f1(P[d[1]][0])); el.setAttribute('y2', f1(P[d[1]][1]));
+    });
+    const t = f1(P[1][0]) + ',' + f1(P[1][1]) + ' ' + f1(P[11][0]) + ',' + f1(P[11][1]) + ' ' + f1(P[2][0]) + ',' + f1(P[2][1]);
+    r.tor.setAttribute('points', t); r.hl.setAttribute('points', t);
+    if (r.ex[0]) { r.ex[0].setAttribute('cx', f1(P[4][0])); r.ex[0].setAttribute('cy', f1(P[4][1])); }
+    if (r.ex[1]) { r.ex[1].setAttribute('cx', f1(P[8][0])); r.ex[1].setAttribute('cy', f1(P[8][1])); }
+    r.neck.setAttribute('x1', f1(P[1][0])); r.neck.setAttribute('y1', f1(P[1][1])); r.neck.setAttribute('x2', f1(P[0][0])); r.neck.setAttribute('y2', f1(P[0][1]));
+    r.hd.setAttribute('cx', f1(P[0][0])); r.hd.setAttribute('cy', f1(P[0][1]));
+    const fi = r.f; r.halo.setAttribute('cx', f1(P[fi][0])); r.halo.setAttribute('cy', f1(P[fi][1]));
+    const lo = Math.max(P[8][1], P[10][1], P[4][1], P[6][1]);
+    /* l’ombre suit le corps */
+    const sh = svg.querySelector('.sh'); if (sh) { const cx = (P[2][0] + P[0][0]) / 2; sh.setAttribute('cx', f1(cx)); sh.setAttribute('cy', f1(Math.min(95, lo + 3))); }
+  };
+  /* redessine les silhouettes déjà présentes */
+  document.querySelectorAll('svg.mo').forEach((s) => { const ex = EXBY[s.dataset.id]; if (ex && ex.mo) { const d = document.createElement('div'); d.innerHTML = moSVG(ex); s.replaceWith(d.firstChild); } });
+
+  /* ===== Voix : moins robotique ===== */
+  Voice.say = function (text, tag, rate) {
+    if (!this.ok) return false;
+    try {
+      clearTimeout(this.timer); clearTimeout(this.guard);
+      speechSynthesis.cancel();
+      const my = ++this.gen, parts = this.parts(text), base = (rate || 0.95) * (S.vrate || 1) * 0.97;
+      this.cur = {}; this.tag = tag;
+      let i = 0;
+      const next = () => {
+        if (my !== Voice.gen) return;
+        if (i >= parts.length) { Voice.end(my); return; }
+        const p = parts[i], k = i; i += 1;
+        const u = new SpeechSynthesisUtterance(p);
+        const q = /\?\s*$/.test(p), ex = /!\s*$/.test(p);
+        u.lang = 'fr-FR';
+        u.rate = Math.max(0.6, base * (0.96 + Math.random() * 0.08) * (k === 0 ? 0.98 : 1));
+        u.pitch = Math.max(0.5, Math.min(1.5, (q ? 1.05 : ex ? 1.03 : 0.97) + (Math.random() * 0.06 - 0.03)));
+        if (Voice.voice) u.voice = Voice.voice;
+        if (k === 0) u.onstart = () => { if (my === Voice.gen) { Music.duck = true; Music.apply(); } };
+        const done = () => {
+          if (my !== Voice.gen) return;
+          const pause = /[.!?…:]\s*$/.test(p) ? 240 + Math.random() * 220 : 110;
+          Voice.timer = setTimeout(next, pause);
+        };
+        u.onend = done; u.onerror = done;
+        speechSynthesis.speak(u);
+      };
+      this.timer = setTimeout(next, 260);
+      const words = String(text).split(/\s+/).length;
+      this.guard = setTimeout(() => Voice.end(my), 260 + (words / 2.1 / base) * 1000 + parts.length * 600 + 7000);
+      markEars();
+      return true;
+    } catch (e) { return false; }
+  };
+  /* préfère nettement les voix de haute qualité (améliorée, premium, naturelle) */
+  const _score = Voice.score;
+  Voice.score = function (v) { let s = _score.call(this, v); if (/haute qualit|high quality|premium|am[ée]lior|enhanced|natural|neural/i.test(v.name)) s += 30; if (!v.localService) s -= 5; return s; };
+  try { Voice.pick(); } catch (e) { /* ignoré */ }
+})();
+</script>
+<style>
+/* Correctifs de mise en page : le lecteur écrasait l’épaisseur du torse, le cadre était trop haut, la vignette « Ensuite » recouvrait la silhouette */
+.pl .fig svg.mo polyline.tor{stroke-width:12.5}
+.pl .fig svg.mo polyline.hl{stroke-width:3}
+.pl .fig svg.mo polyline.gh{stroke-width:3}
+.fig svg.mo{background:none;border-radius:0}
+.nx{top:auto;bottom:8px;right:8px;width:84px;padding:5px}
+.nx b{font-size:10.5px}
+@media (orientation:portrait){
+  .pl-s1{justify-content:space-between}
+  .pl-vis{flex:0 1 auto}
+  .pl-vis .fig{height:auto;aspect-ratio:1/1.08;max-height:60vh}
+  .pl-vis .fig svg{height:100%}
+  .pl-vis .orb-w,.pl-vis .ball-w{height:auto;min-height:0}
+}
+</style>
+<style>
+/* Améliorations : compteur avec − / +, boutons de volume, transition affichée */
+.cntrow{display:flex;align-items:center;justify-content:center;gap:12px;width:100%}
+.cntrow .x{min-width:66px;min-height:48px;font-size:15px;flex:none}
+.pl-mid .trn{margin:0;font-size:13px;max-width:38ch;color:var(--acc)}
+.vol .vb{min-width:44px;padding:0 10px;font-size:20px;line-height:1;flex:none}
+</style>
+<script>
+/* ===== AMÉLIORATIONS (novembre 2026) : écran allumé, sons de respiration, enchaînements fluides, onglet Sport, boutons +/− ===== */
+(function () {
+  const NS_MP4 = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMEbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHLbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABdm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATZzdGJsAAAAtnN0c2QAAAAAAAAAAQAAAKZhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP//AAAALGF2Y0MBQsAK/+EAFWdCwAraewEQAAADABAAAAMAQPEiagEABGjOPIAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAUsAAAANgAAAAYc3R0cwAAAAAAAAABAAAAAgAAIAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAABIAAAAJAAAAFHN0Y28AAAAAAAAAAQAAAzQAAAA9dWR0YQAAADVtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAAhpbHN0AAAACGZyZWUAAAAjbWRhdAAAAA5liIQF////D0UAAT3/gAAAAAVBmiAV9Q==';
+
+  /* ---------- 1. Écran qui reste allumé ---------- */
+  const wlAll = [];
+  try {
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      const orig = navigator.wakeLock.request.bind(navigator.wakeLock);
+      navigator.wakeLock.request = function (t) { return orig(t).then((s) => { wlAll.push(s); return s; }); };
+    }
+  } catch (e) { /* ignoré */ }
+  let nsVideo = null;
+  function awakeOn() {
+    if (S.awake === false) return;
+    try {
+      if (!nsVideo) {
+        const v = document.createElement('video');
+        v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.setAttribute('title', 'Écran allumé');
+        v.muted = true; v.loop = true; v.src = NS_MP4;
+        v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.02;pointer-events:none;z-index:-1';
+        document.body.appendChild(v);
+        nsVideo = v;
+      }
+      const p = nsVideo.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* ignoré */ }
+  }
+  function awakeOff() {
+    try { if (nsVideo) nsVideo.pause(); } catch (e) { /* ignoré */ }
+    while (wlAll.length) { const s = wlAll.pop(); try { s.release(); } catch (e) { /* ignoré */ } }
+    try { wake = null; } catch (e) { /* ignoré */ }
+  }
+  const _startPlayer = startPlayer;
+  startPlayer = function () {
+    awakeOn();
+    const r = _startPlayer.apply(this, arguments);
+    if (S.awake === false) setTimeout(awakeOff, 700);
+    return r;
+  };
+  const _endPlayer = endPlayer;
+  endPlayer = function () { awakeOff(); return _endPlayer.apply(this, arguments); };
+  const _finish = finish;
+  finish = function () { const r = _finish.apply(this, arguments); awakeOff(); return r; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && P && S.awake !== false) awakeOn(); });
+  setInterval(() => { if (P && S.awake !== false && nsVideo && nsVideo.paused && !document.hidden) awakeOn(); }, 15000);
+
+  /* ---------- 2. Sons : guidage de respiration activé d'office, audio réveillé après une interruption ---------- */
+  getAudio = function () {
+    if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
+    try { if (audio && audio.state !== 'running' && audio.state !== 'closed') audio.resume(); } catch (e) { /* ignoré */ }
+    return audio;
+  };
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignoré */ }
+  try {
+    const raw0 = JSON.parse(localStorage.getItem('sf-state') || 'null');
+    if (!raw0 || !raw0.cueV2) { S.cue = true; S.cvol = Math.max(S.cvol, 0.8); }
+    if (raw0 && typeof raw0.awake === 'boolean') S.awake = raw0.awake;
+  } catch (e) { S.cue = true; }
+  if (typeof S.awake !== 'boolean') S.awake = true;
+  S.cueV2 = 1; save();
+  const _cohOptHTML = cohOptHTML;
+  cohOptHTML = function () {
+    return _cohOptHTML() + '<div><button class="tog btn" id="b-cue" aria-pressed="' + S.cue + '" style="width:100%">Sons de guidage de la respiration (inspire / expire)</button>' +
+      '<p class="note" style="margin:6px 0 0">Une note douce marque chaque inspiration et chaque expiration : tu respires sans regarder l’écran. Pense à monter le volume du téléphone.</p></div>';
+  };
+
+  /* ---------- 3. Boutons + et − : volumes, et temps de l'exercice en cours ---------- */
+  const _volumesHTML = volumesHTML;
+  volumesHTML = function () {
+    return _volumesHTML.apply(this, arguments).replace(/<input id="(mvol|cvol)" type="range"[^>]*>/g, (m, id) =>
+      '<button type="button" class="x vb" data-vb="-10" aria-label="Baisser le volume">−</button>' + m + '<button type="button" class="x vb" data-vb="10" aria-label="Monter le volume">+</button>');
+  };
+  function adjTime(d) {
+    if (!P) return;
+    const g = P.segs[P.i];
+    if (!g) return;
+    if (d < 0) d = -Math.min(-d, Math.max(0, Math.floor(P.rem) - 5));
+    if (!d) return;
+    P.rem += d; g.dur += d; P.total += d;
+    paint();
+  }
+
+  /* ---------- 4. Enchaînements : postures regroupées par position, passages guidés, pigeon via le chien tête en bas ---------- */
+  const FAMS = {
+    stand: 'tada vrksa trikona parsva vira1 vira2 vira3 parsvotta prasarita parivtri ardha utkata garuda nataraja uttana utthita_hasta vataya durvasa samakona squat goblet fentes jacks genoux epaules bassin burpee surya1 surya2 surya3 quad'.split(' '),
+    quad: 'chien chatvache birddog'.split(' '),
+    plank: 'pompes1 pompes2 pompes3 planche climbers caturanga lateral vasistha'.split(' '),
+    prone: 'salabha cobra dhanu bheka urdhva_mukha'.split(' '),
+    kneel: 'virasana ustra parigha anjan pigeon kapota rajakapota'.split(' '),
+    sit: 'sukha janu paschi upavista baddha padma marichi3 krounca akarna kurma navasana'.split(' '),
+    supine: 'pont setuy sarvanga hala jathara supta matsy matsyasana anantasana savasana urdhvapp jambesmur'.split(' ')
+  };
+  const SUB = {stand: 0, quad: 1, plank: 1.5, prone: 2, kneel: 3, sit: 4, supine: 5};
+  function famOf(ex) {
+    if (!ex) return null;
+    if (ex._fam !== undefined) return ex._fam;
+    let f = null;
+    const id = ex.id || '';
+    if (/^(mob_|mac_|mc_|am_|med_)/.test(id) || ex.t === 'm') { ex._fam = null; return null; }
+    for (const k in FAMS) { if (FAMS[k].indexOf(id) >= 0) { f = k; break; } }
+    if (!f) {
+      const n = ((ex.n || '') + ' ' + (ex.s || '')).toLowerCase();
+      if (ex.t === 'p') f = 'sit';
+      else if (ex.t === 'r') f = 'supine';
+      else if (/pompe|planche|alpiniste|gainage|caturanga/.test(n)) f = 'plank';
+      else if (/chien|quatre pattes|chat|bird/.test(n)) f = 'quad';
+      else if (/sauterelle|cobra|salabha|dhanu|ventre|bhujanga|\barc\b/.test(n)) f = 'prone';
+      else if (/genou|talons|héros|virasana|chameau|ustra|pigeon|kapota|fente basse|anjan|barrière|parigha|lézard|grenouille/.test(n)) f = 'kneel';
+      else if (/assis|papillon|baddha|padma|janu|paschi|upavista|marichi|krounca|akarna|kurma|torsion|lotus|tailleur|bateau|navasana|pince/.test(n)) f = 'sit';
+      else if (/pont|chandelle|charrue|sarvang|hala|jathara|supta|allong|\bdos\b|matsy|ananta|jambes? lev|sirsa|tête|épaules? \(|dormeur/.test(n)) f = 'supine';
+      else if (/debout|montagne|guerrier|triangle|arbre|chaise|aigle|squat|fente|saut|jacks|pyramide|flexion avant|écart|équilibre|danseuse|soleil|salutation|cercle|marche|montée|talons-fesses/.test(n)) f = 'stand';
+    }
+    ex._fam = f;
+    return f;
+  }
+  const TR = {
+    'plank>quad': 'Pose les genoux au sol.',
+    'plank>stand': 'Pose les genoux, puis reviens debout.',
+    'plank>prone': 'Descends doucement et allonge-toi sur le ventre.',
+    'plank>kneel': 'Pose les genoux, puis assieds-toi sur les talons.',
+    'plank>sit': 'Pose les genoux, puis assieds-toi.',
+    'plank>supine': 'Pose les genoux, assieds-toi, puis allonge-toi sur le dos.',
+    'quad>plank': 'Avance les épaules au-dessus des mains, jambes tendues derrière toi.',
+    'quad>stand': 'Marche avec les mains vers les pieds, puis remonte debout.',
+    'quad>prone': 'Allonge-toi doucement sur le ventre.',
+    'quad>kneel': 'Assieds-toi sur les talons.',
+    'quad>sit': 'Assieds-toi.',
+    'quad>supine': 'Assieds-toi, puis allonge-toi sur le dos.',
+    'stand>quad': 'Descends au sol et viens à quatre pattes.',
+    'stand>plank': 'Descends au sol, mains sous les épaules, jambes tendues derrière toi.',
+    'stand>prone': 'Descends au sol et allonge-toi sur le ventre.',
+    'stand>kneel': 'Descends à genoux.',
+    'stand>sit': 'Descends au sol et assieds-toi.',
+    'stand>supine': 'Descends au sol et allonge-toi sur le dos.',
+    'prone>stand': 'Pousse sur les mains, reviens à quatre pattes, puis debout.',
+    'prone>quad': 'Pousse sur les mains et reviens à quatre pattes.',
+    'prone>plank': 'Pousse sur les mains et monte en planche.',
+    'prone>kneel': 'Pousse sur les mains et assieds-toi sur les talons.',
+    'prone>sit': 'Pousse sur les mains et assieds-toi.',
+    'prone>supine': 'Roule sur le côté, puis sur le dos.',
+    'kneel>stand': 'Remonte debout.',
+    'kneel>quad': 'Reviens à quatre pattes.',
+    'kneel>plank': 'Viens à quatre pattes, puis monte en planche.',
+    'kneel>prone': 'Allonge-toi sur le ventre.',
+    'kneel>sit': 'Assieds-toi.',
+    'kneel>supine': 'Allonge-toi sur le dos.',
+    'sit>stand': 'Remets-toi debout.',
+    'sit>quad': 'Viens à quatre pattes.',
+    'sit>plank': 'Viens à quatre pattes, puis monte en planche.',
+    'sit>prone': 'Roule sur le ventre.',
+    'sit>kneel': 'Mets-toi à genoux.',
+    'sit>supine': 'Allonge-toi sur le dos.',
+    'supine>stand': 'Roule sur le côté, assieds-toi, puis relève-toi.',
+    'supine>quad': 'Roule sur le côté et viens à quatre pattes.',
+    'supine>plank': 'Roule sur le côté, viens à quatre pattes, puis monte en planche.',
+    'supine>prone': 'Roule sur le ventre.',
+    'supine>kneel': 'Roule sur le côté et mets-toi à genoux.',
+    'supine>sit': 'Assieds-toi.'
+  };
+  function trFor(g) {
+    if (!P || !g || g.bridge || g.side === 'Côté gauche') return '';
+    const i = P.segs.indexOf(g);
+    if (i < 1) return '';
+    const prev = P.segs[i - 1];
+    if (!prev || prev.ex === g.ex) return '';
+    const a = famOf(prev.bridge ? EXBY[prev.bfrom] : prev.ex), b = famOf(g.ex);
+    if (!a || !b || a === b) return '';
+    if (a === 'plank' && g.ex.id === 'chien') return 'Pousse les hanches vers le haut et vers l’arrière.';
+    return TR[a + '>' + b] || '';
+  }
+  /* regroupe les postures par position (debout, quatre pattes, ventre, genoux, assis, dos) pour éviter les allers-retours au sol */
+  function flowOrder(arr) {
+    let last = 0;
+    const keyed = arr.map((it, i) => {
+      const f = famOf(it.ex);
+      let r;
+      if ((it.ex.id || '').indexOf('surya') === 0) r = 99;
+      else if (f) { r = SUB[f]; last = r; } else r = last;
+      return {it, r, i};
+    });
+    keyed.sort((a, b) => a.r - b.r || a.i - b.i);
+    return keyed.map((k) => k.it);
+  }
+  const _buildPhase = buildPhase;
+  buildPhase = function (ph, target, level, mix) {
+    const items = _buildPhase.apply(this, arguments);
+    if (mix === 'yp' || (ph.id !== 'main' && ph.id !== 'chauf') || items.length < 3) return items;
+    const rounds = {};
+    items.forEach((it) => { (rounds[it.round] = rounds[it.round] || []).push(it); });
+    const out = [];
+    Object.keys(rounds).map(Number).sort((a, b) => a - b).forEach((r, ri) => {
+      let arr = flowOrder(rounds[r]);
+      if (ph.id === 'main' && ri % 2 === 1) arr = arr.slice().reverse(); /* tours impairs à l'envers : la fin d'un tour rejoint le début du suivant */
+      out.push.apply(out, arr);
+    });
+    return out;
+  };
+  /* postures à deux côtés : un passage guidé entre les deux (pigeon → chien tête en bas → pigeon de l'autre côté) */
+  const BRIDGES = {pigeon: ['chien', 14], anjan: ['chien', 12], lateral: ['chien', 10], vasistha: ['chien', 10]};
+  'vira1 vira2 trikona parsva parivtri parsvotta ardha vira3 vrksa garuda nataraja utthita_hasta vataya durvasa samakona'.split(' ').forEach((id) => { BRIDGES[id] = ['tada', 8]; });
+  const BR_NAME = {chien: 'chien tête en bas', tada: 'retour debout'};
+  const BR_TITLE = {chien: 'chien tête en bas', tada: 'retour debout, respire'};
+  const BR_SAY = {
+    chien: 'Passe par le chien tête en bas. Respire profondément, puis change de côté.',
+    tada: 'Reviens debout, respire, puis change de côté.'
+  };
+  function bridgeFor(it) {
+    if (!it || !it.ex || !it.ex.bi) return null;
+    const b = BRIDGES[it.ex.id];
+    if (!b || !EXBY[b[0]] || it.dur < 24) return null;
+    return b;
+  }
+  window.segCount = function (it) { return it.ex.bi ? (bridgeFor(it) ? 3 : 2) : 1; };
+  toSegments = function (sess) {
+    const segs = [];
+    sess.phases.forEach((ph) => ph.items.forEach((it) => {
+      const base = {ex: it.ex, phase: ph.id, label: ph.lbl, round: it.round, rounds: it.rounds};
+      if (it.pat) { base.pat = it.pat; base.ball = it.ball; base.label = 'Cohérence cardiaque'; }
+      if (it.ex.bi) {
+        const b = bridgeFor(it);
+        if (b) {
+          const half = Math.round(b[1] / 2);
+          segs.push({...base, dur: it.dur - half, side: 'Côté droit'});
+          segs.push({ex: EXBY[b[0]], dur: half * 2, phase: ph.id, label: 'Transition', round: it.round, rounds: it.rounds, bridge: true, bfrom: it.ex.id});
+          segs.push({...base, dur: it.dur - half, side: 'Côté gauche'});
+        } else {
+          segs.push({...base, dur: it.dur, side: 'Côté droit'});
+          segs.push({...base, dur: it.dur, side: 'Côté gauche'});
+        }
+      } else segs.push({...base, dur: it.dur});
+    }));
+    return segs;
+  };
+  const _segText = segText;
+  segText = function (g) {
+    if (g.bridge) return BR_SAY[g.ex.id] || 'Transition, respire.';
+    const t = _segText(g), tr = trFor(g);
+    return tr ? tr + ' ' + t : t;
+  };
+  const _renderOut = renderOut;
+  renderOut = function () {
+    _renderOut.apply(this, arguments);
+    try {
+      document.querySelectorAll('#out [data-ex]').forEach((b) => {
+        const f = flat[+b.dataset.ex], br = f && bridgeFor(f.it), tag = b.querySelector('.tag');
+        if (br && tag) tag.textContent += ' · via ' + BR_NAME[br[0]];
+      });
+    } catch (e) { /* ignoré */ }
+  };
+
+  /* ---------- 5. Lecteur : compteur avec − / +, transition affichée, bouton écran allumé ---------- */
+  function decoratePlayer() {
+    if (!P) return;
+    const g = P.segs[P.i];
+    if (!g) return;
+    const mk = (txt, id, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'x'; b.id = id; b.textContent = txt; b.setAttribute('aria-label', label); return b; };
+    const cnt = document.getElementById('p-cnt');
+    if (cnt && !cnt.parentNode.classList.contains('cntrow')) {
+      const row = document.createElement('div');
+      row.className = 'cntrow';
+      cnt.parentNode.insertBefore(row, cnt);
+      row.appendChild(mk('− 10 s', 'p-minus', 'Raccourcir de dix secondes'));
+      row.appendChild(cnt);
+      row.appendChild(mk('+ 10 s', 'p-plus', 'Allonger de dix secondes'));
+    }
+    const mid = document.querySelector('.pl-mid'), h2 = mid && mid.querySelector('h2');
+    if (g.bridge && h2) h2.textContent = 'Transition : ' + (BR_TITLE[g.ex.id] || g.ex.n);
+    const tr = trFor(g);
+    if (tr && mid && h2) { const p = document.createElement('p'); p.className = 'note trn'; p.textContent = tr; mid.insertBefore(p, h2); }
+    const tools = document.querySelector('.pl-more .tools');
+    if (tools) tools.appendChild(mk('Écran allumé : ' + (S.awake === false ? 'non' : 'oui'), 'p-awk', 'Garder l’écran allumé'));
+  }
+  const _showSeg = showSeg;
+  showSeg = function () { _showSeg.apply(this, arguments); try { decoratePlayer(); } catch (e) { /* ignoré */ } };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'p-minus') adjTime(-10);
+    else if (b.id === 'p-plus') adjTime(10);
+    else if (b.id === 'p-awk') {
+      S.awake = S.awake === false; save();
+      b.textContent = 'Écran allumé : ' + (S.awake === false ? 'non' : 'oui');
+      if (S.awake !== false) {
+        awakeOn();
+        try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { wake = w; }).catch(() => {}); } catch (er) { /* ignoré */ }
+      } else awakeOff();
+    } else if (b.dataset && b.dataset.vb) {
+      const inp = b.parentNode.querySelector('input[type=range]');
+      if (!inp) return;
+      inp.value = Math.max(0, Math.min(100, (+inp.value || 0) + (+b.dataset.vb)));
+      inp.dispatchEvent(new Event('input', {bubbles: true}));
+      inp.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+  });
+
+  /* ---------- 6. Programme « Sport » : échauffement, renforcement, cardio, étirements, relaxation ---------- */
+  MIXES.push({id: 'so', n: 'Sport seul', seq: ['s']});
+  SECT.sport = ['Sport', 'Du sport : échauffement, renforcement et cardio, puis quelques étirements et la relaxation. Pas de yoga ni de souffle guidé.', 'Renforcement et cardio', 'var(--sp)'];
+  TILE_ICON.sport = '<path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/>';
+  TABS.splice(2, 0, ['sport', 'Sport']);
+  TILES.splice(1, 0, 'sport');
+  const _composeSession = composeSession;
+  composeSession = function (T, level, mix, gear, seed) {
+    if (S.tab === 'sport') mix = 'so';
+    const s = _composeSession.call(this, T, level, mix, gear, seed);
+    if (mix === 'so') {
+      /* pas de centrage ni de souffle : ce temps va au bloc principal */
+      const drop = s.phases.filter((p) => p.id === 'ouv' || p.id === 'pran');
+      let free = drop.reduce((a, p) => a + itemsTotal(p.items), 0);
+      s.phases = s.phases.filter((p) => drop.indexOf(p) < 0);
+      const main = s.phases.find((p) => p.id === 'main');
+      if (main && main.items.length) {
+        let k = 0;
+        while (free >= 10 && k++ < 600) {
+          const it = main.items[k % main.items.length], m = it.ex.bi ? 2 : 1;
+          if (it.dur >= 150 || free < 5 * m) continue;
+          it.dur += 5; free -= 5 * m;
+        }
+      }
+      if (free > 0) { const rl = s.phases[s.phases.length - 1].items[0]; rl.dur += free; free = 0; }
+      s.final = s.total = s.phases.reduce((a, p) => a + itemsTotal(p.items), 0);
+    }
+    return s;
+  };
+  const _defaultMeta = defaultMeta;
+  defaultMeta = function () { return S.tab === 'sport' ? {k: 'Sport'} : _defaultMeta(); };
+  function renderSportPane() {
+    $('#pane').innerHTML = '<section class="card" aria-label="Réglages"><p style="margin:0">Du sport : échauffement, renforcement et cardio, puis quelques étirements et la relaxation. Choisis ta durée et ton niveau.</p>' +
+      timeLevelHTML() + gearHTML(false) + cohOptHTML() + '</section><div id="out" class="wrap" style="gap:18px"></div>';
+    renderOut();
+  }
+  const _renderTab = renderTab;
+  renderTab = function () {
+    if (S.tab === 'sport') {
+      if (Voice.cur) Voice.stop();
+      S.rid = 0; setHeader(); renderSportPane(); syncControls();
+      return;
+    }
+    return _renderTab.apply(this, arguments);
+  };
+  buildControls();
+  renderTab();
+})();
+</script>
+<script>
+/* ===== JAUGES de répartition (onglet Séance) : plus ou moins de sport, de yoga, de respiration ===== */
+(function () {
+  function mw() {
+    const d = S.mw && typeof S.mw === 'object' ? S.mw : {s: 50, y: 40, p: 10};
+    const c = (v, k) => (typeof v === 'number' && v >= 0 && v <= 100 ? v : k);
+    const w = {s: c(d.s, 50), y: c(d.y, 40), p: c(d.p, 10)};
+    if (w.s + w.y + w.p === 0) { w.s = 50; w.y = 40; w.p = 10; }
+    return w;
+  }
+  function pct(w) {
+    const t = w.s + w.y + w.p;
+    return {s: Math.round(w.s / t * 100), y: Math.round(w.y / t * 100), p: Math.round(w.p / t * 100)};
+  }
+  function gaugeHTML() {
+    const w = mw(), p = pct(w);
+    const row = (k, n) => '<div class="vol" style="margin:0"><label for="mw-' + k + '">' + n + ' <b id="mw-' + k + '-v">' + p[k] + ' %</b></label>' +
+      '<button type="button" class="x vb" data-vb="-10" aria-label="Moins de ' + n.toLowerCase() + '">−</button>' +
+      '<input id="mw-' + k + '" type="range" min="0" max="100" step="5" value="' + w[k] + '">' +
+      '<button type="button" class="x vb" data-vb="10" aria-label="Plus de ' + n.toLowerCase() + '">+</button></div>';
+    return '<p class="lbl">Répartition de la séance</p>' + row('s', 'Sport') + row('y', 'Yoga') + row('p', 'Respiration') +
+      '<p class="note" style="margin:6px 0 0">Monte une jauge pour avoir plus de cette partie, baisse-la pour en avoir moins. À zéro, elle disparaît de la séance. Le total reste la durée choisie.</p>';
+  }
+  const _rt = renderTab;
+  renderTab = function () {
+    const r = _rt.apply(this, arguments);
+    if (S.tab === 'seance') {
+      const c = document.getElementById('c-mx');
+      if (c && c.parentNode) { c.parentNode.innerHTML = gaugeHTML(); }
+    }
+    return r;
+  };
+  function labels() {
+    const p = pct(mw());
+    ['s', 'y', 'p'].forEach((k) => { const e = document.getElementById('mw-' + k + '-v'); if (e) e.textContent = p[k] + ' %'; });
+  }
+  document.addEventListener('input', (e) => {
+    const id = e.target && e.target.id;
+    if (id === 'mw-s' || id === 'mw-y' || id === 'mw-p') {
+      const w = mw(); w[id.slice(3)] = +e.target.value; S.mw = w; save(); labels();
+    }
+  });
+  document.addEventListener('change', (e) => {
+    const id = e.target && e.target.id;
+    if (id === 'mw-s' || id === 'mw-y' || id === 'mw-p') {
+      const w = mw(); w[id.slice(3)] = +e.target.value; S.mw = w; save(); labels(); refresh();
+    }
+  });
+  const _cs = composeSession;
+  composeSession = function (T, level, mix, gear, seed) {
+    if (S.tab !== 'seance') return _cs.apply(this, arguments);
+    const w = mw(), tot = w.s + w.y + w.p, sy = w.s + w.y;
+    const eq = MIXES.find((m) => m.id === 'eq'), pr = PHASES.find((p) => p.id === 'pran');
+    const old = {seq: eq.seq, f: pr.f, cap: pr.cap};
+    let useMix = 'eq';
+    if (sy === 0 || w.s === 0) useMix = 'yp';
+    else {
+      const r = w.s / sy, seq = [];
+      let have = 0;
+      for (let i = 1; i <= 10; i++) { const want = Math.round(i * r); if (want > have) { seq.push('s'); have = want; } else seq.push('y'); }
+      if (seq.indexOf('s') < 0) seq[0] = 's';
+      eq.seq = seq;
+    }
+    pr.f = (w.p / tot) * 0.5; pr.cap = 1800;
+    let s;
+    try { s = _cs.call(this, T, level, useMix, gear, seed); }
+    finally { eq.seq = old.seq; pr.f = old.f; pr.cap = old.cap; }
+    if (w.p === 0) {
+      const drop = s.phases.filter((p) => p.id === 'ouv' || p.id === 'pran');
+      let free = drop.reduce((a, p) => a + itemsTotal(p.items), 0);
+      s.phases = s.phases.filter((p) => drop.indexOf(p) < 0);
+      const main = s.phases.find((p) => p.id === 'main');
+      if (main && main.items.length) {
+        let k = 0;
+        while (free >= 10 && k++ < 600) {
+          const it = main.items[k % main.items.length], m = it.ex.bi ? 2 : 1;
+          if (it.dur >= 150 || free < 5 * m) continue;
+          it.dur += 5; free -= 5 * m;
+        }
+      }
+      if (free > 0) { const rl = s.phases[s.phases.length - 1].items[0]; rl.dur += free; }
+      s.final = s.total = s.phases.reduce((a, p) => a + itemsTotal(p.items), 0);
+    }
+    return s;
+  };
+  if (S.tab === 'seance') renderTab();
+})();
+</script>
 </body></html>
