@@ -653,7 +653,7 @@ const PS = {
   chien:  '36,68 42,58 70,30 32,75 22,92 34,76 24,92 85,61 100,92 86,62 102,92',
   cobra:  '36,52 44,66 70,86 44,78 44,90 46,78 46,90 88,88 106,90 90,88 108,90',
   plank:  '26,58 36,64 70,78 35,78 34,92 38,78 36,92 88,84 104,91 90,84 106,91',
-  crouch: '44,50 50,58 70,72 56,80 54,92 58,80 56,92 76,76 66,92 78,76 68,92',
+  crouch: '44,52 50,60 70,76 52,76 50,92 55,76 53,92 58,72 66,92 60,72 68,92',
   seated: '60,40 60,50 60,76 48,66 42,82 72,66 78,82 40,84 58,86 80,84 62,86',
   seatedUp: '60,38 60,48 60,76 48,66 42,82 72,66 78,82 40,84 58,86 80,84 62,86',
   lying:  '18,84 28,86 62,86 40,88 54,90 42,88 56,90 84,86 106,88 86,88 108,90',
@@ -3143,7 +3143,7 @@ function renderOut() {
       const time = ex.bi
         ? '<div class="tm">' + fmtDur(it.dur) + '<small>par côté</small></div>'
         : '<div class="tm">' + fmtDur(it.dur) + '</div>';
-      const round = it.rounds > 1 ? ' · tour ' + it.round + '/' + it.rounds : '';
+      const round = it.act ? ' · tour 1/' + it.rounds + ' · activation' : it.rest ? '' : it.rounds > 1 ? ' · tour ' + it.round + '/' + it.rounds : '';
       return '<div class="exw t-' + ex.t + '"><button class="ex" data-ex="' + i + '"><span class="th">' + poseSVG(ex) + '</span>' +
         '<span><b>' + ex.n + '</b>' + (ex.s ? '<em>' + ex.s + '</em>' : '') + '<span class="tag">' + tagOf(ex) + round + '</span></span>' + time + '</button>' +
         (Voice.ok ? '<button class="ear" data-say="' + i + '" aria-label="Écouter l’explication : ' + ex.n + '">' + EAR_SVG + '</button>' : '') + '</div>';
@@ -4349,6 +4349,7 @@ svg.mo .halo{fill:none;stroke:var(--acc2);stroke-width:1.6}
     supine: 'pont setuy sarvanga hala jathara supta matsy matsyasana anantasana savasana urdhvapp jambesmur'.split(' ')
   };
   const SUB = {stand: 0, quad: 1, plank: 1.5, prone: 2, kneel: 3, sit: 4, supine: 5};
+  window.famOf = (ex) => famOf(ex);
   function famOf(ex) {
     if (!ex) return null;
     if (ex._fam !== undefined) return ex._fam;
@@ -4553,7 +4554,7 @@ svg.mo .halo{fill:none;stroke:var(--acc2);stroke-width:1.6}
 
   /* ---------- 6. Programme « Sport » : échauffement, renforcement, cardio, étirements, relaxation ---------- */
   MIXES.push({id: 'so', n: 'Sport seul', seq: ['s']});
-  SECT.sport = ['Sport', 'Du sport : échauffement, renforcement et cardio, puis quelques étirements et la relaxation. Pas de yoga ni de souffle guidé.', 'Renforcement et cardio', 'var(--sp)'];
+  SECT.sport = ['Sport', 'Des séances construites : échauffement ciblé, circuits de renforcement de plus en plus techniques selon ton niveau, finisher cardio, étirements.', 'Renforcement et cardio', 'var(--sp)'];
   TILE_ICON.sport = '<path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/>';
   TABS.splice(2, 0, ['sport', 'Sport']);
   TILES.splice(1, 0, 'sport');
@@ -4686,6 +4687,1371 @@ svg.mo .halo{fill:none;stroke:var(--acc2);stroke-width:1.6}
     return s;
   };
   if (S.tab === 'seance') renderTab();
+})();
+</script>
+<script>
+/* ===== SPORT, 2e version (décembre 2026) =====
+   Chaque mouvement appartient à une FAMILLE (squat, fentes, pompes…) et a un PALIER de difficulté (1 à 5).
+   Le niveau choisi fixe les paliers utilisés : débutant 1-2, intermédiaire 2-3, avancé 3-5.
+   Une séance n'utilise qu'une variante par famille : jamais « pompes sur les genoux » puis « pompes ».
+   Structure : échauffement ciblé → 1 à 3 blocs en circuit (1er tour = activation, sans charge ni saut)
+   → finisher cardio → étirements des zones travaillées → relaxation. */
+(function () {
+  const FAM = {};
+  const FAM_N = {
+    sq: 'Squat', fe: 'Fentes', ul: 'Une jambe', ch: 'Charnière de hanche', po: 'Fessiers', la: 'Latéral', iso: 'Isométrie jambes', mo: 'Mollets',
+    ph: 'Pompes', pv: 'Épaules (poussée)', ti: 'Tirage du dos', di: 'Triceps', ep: 'Épaules', br: 'Bras',
+    gf: 'Gainage', gl: 'Gainage latéral', ab: 'Abdominaux', ar: 'Abdominaux (rotation)', ca: 'Cardio', fb: 'Corps entier'
+  };
+  const ZONE = {sq: 'bas', fe: 'bas', ul: 'bas', ch: 'bas', po: 'bas', la: 'bas', iso: 'bas', mo: 'bas', ph: 'haut', pv: 'haut', ti: 'haut', di: 'haut', ep: 'haut', br: 'haut', gf: 'tronc', gl: 'tronc', ab: 'tronc', ar: 'tronc', ca: 'cardio', fb: 'full'};
+  const LV_OF = [0, 1, 1, 2, 3, 3];
+  CATS.gain = {n: 'Gainage', c: 'force'};
+  CATS.recup = {n: 'Récupération', c: 'relax'};
+
+  /* --- poses (11 points : tête, cou, bassin, coude, main, coude, main, genou, pied, genou, pied) --- */
+  const SIDE = '60,18 60,28 60,54 61,42 62,56 61,42 62,56 60,74 60,92 60,74 60,92';
+  const SQ_TOP = '60,18 60,28 58,54 70,32 82,32 70,32 82,32 59,74 58,92 59,74 58,92';
+  const SQ_BOT = '66,30 58,40 44,66 70,42 84,42 70,42 84,42 72,68 62,92 72,68 62,92';
+  const SQ_HALF = '63,22 59,32 52,60 70,36 83,36 70,36 83,36 66,72 60,92 66,72 60,92';
+  const JUMP = '60,8 60,18 59,44 50,10 52,0 68,10 66,0 60,64 60,82 61,64 61,82';
+  const LUNGE = '60,20 60,30 60,56 54,44 58,56 66,44 62,56 82,70 82,92 46,86 30,90';
+  const FRONT = PS.stand;
+  const WIDE_SQ = '60,26 60,36 60,62 52,48 56,56 68,48 64,56 44,76 38,92 76,76 82,92';
+  const PLANK = PS.plank, PUSH_A = PS.pushA, PUSH_B = PS.pushB;
+  const FARM = '28,62 38,68 70,78 38,88 22,90 38,88 22,90 88,84 104,91 90,84 106,91';
+  const LAT_A = '94,46 84,52 52,72 85,72 86,92 78,60 70,66 38,82 24,92 40,83 26,92';
+  const LAT_B = '94,46 84,52 52,72 85,72 86,92 88,38 88,22 38,82 24,92 40,83 26,92';
+  const LIE = PS.lying;
+  const REST_A = '60,18 60,28 60,54 50,42 54,52 70,42 66,52 55,74 55,92 65,74 65,92';
+  const REST_B = '60,17 60,27 60,54 49,41 54,52 71,41 66,52 55,74 55,92 65,74 65,92';
+
+  const HOLD = [];
+  function mk(o) {
+    const lv = o.lv || LV_OF[o.tier || 1];
+    const e = {id: o.id, n: o.n, s: '', t: o.t || 's', k: o.k || 'force', ph: o.ph || [], lv,
+      d: o.d || [30, 40, 45], c: o.c, a: o.a || '', mo: o.mo, step: o.st || 1.1, hold: o.ho === undefined ? 0.3 : o.ho, cyc: o.cyc, x: o.x};
+    if (o.bi) e.bi = true;
+    if (o.eq) e.eq = o.eq;
+    if (o.ft) e.ft = o.ft;
+    if (o.cu) { e.cues = o.cu; e.ci = o.ci || 12; }
+    if (o.iso) { e.iso = true; HOLD.push(o.id); }
+    if (o.imp) e.imp = true;
+    if (o.z) e.zone = o.z;
+    if (o.grp) e.grp = o.grp;
+    if (o.fam) { e.fam = o.fam; e.tier = o.tier; e.zone = ZONE[o.fam]; (FAM[o.fam] = FAM[o.fam] || []).push(e); }
+    EX.push(e); EXBY[e.id] = e;
+    return e;
+  }
+  /* raccourci : V(famille, palier, id, nom, options) */
+  const V = (fam, tier, id, n, o) => mk(Object.assign({fam, tier, id, n}, o));
+  /* exercices déjà présents, rangés dans les familles */
+  function tag(id, fam, tier, o) {
+    const e = EXBY[id]; if (!e) return;
+    e.fam = fam; e.tier = tier; e.zone = ZONE[fam];
+    Object.assign(e, o || {});
+    (FAM[fam] = FAM[fam] || []).push(e);
+  }
+
+  /* ================= BAS DU CORPS ================= */
+  V('sq', 1, 'sq_demi', 'Demi-squat', {c: 'Pieds largeur d’épaules, descends à mi-hauteur en poussant les hanches en arrière, bras tendus devant pour l’équilibre, puis remonte. Amplitude courte et contrôlée.',
+    a: 'Si l’équilibre est difficile, tiens-toi au dossier d’une chaise.', ft: 'Pieds écartés de la largeur des épaules, orteils légèrement ouverts.',
+    cu: ['Hanches en arrière.', 'Poids dans les talons.', 'Expire en remontant.'], mo: [SQ_TOP, SQ_HALF], st: 1.0});
+  tag('squat', 'sq', 2);
+  V('sq', 3, 'sq_pause', 'Squat avec pause en bas', {c: 'Descends en trois secondes jusqu’aux cuisses parallèles au sol, tiens deux secondes en bas sans te relâcher, puis remonte avec énergie.',
+    ft: 'Pieds écartés de la largeur des épaules, orteils légèrement ouverts.', cu: ['Descends en trois secondes.', 'Tiens en bas, ventre gainé.', 'Remonte fort en expirant.'], mo: [SQ_TOP, SQ_BOT], st: 1.8, ho: 1.6});
+  tag('goblet', 'sq', 3);
+  V('sq', 4, 'sq_saut', 'Squat sauté', {imp: true, c: 'Descends en squat, puis saute le plus haut possible en lançant les bras. Réceptionne-toi en douceur sur l’avant des pieds et enchaîne directement le squat suivant.',
+    a: 'Réceptions silencieuses : si ça tape, ralentis.', ft: 'Pieds écartés de la largeur des épaules.',
+    cu: ['Réception souple.', 'Lance les bras.', 'Atterris sans bruit.'], mo: [SQ_BOT, JUMP, SQ_BOT], cyc: true, st: 0.5, ho: 0});
+  V('sq', 5, 'sq_pistol', 'Pistol squat assisté', {bi: true, c: 'Debout sur une jambe, l’autre tendue devant toi. Descends le plus bas possible sur la jambe d’appui, en te tenant légèrement à un montant de porte si besoin, puis remonte.',
+    a: 'Garde le talon d’appui au sol. Commence avec une chaise derrière toi comme butée.', ft: 'Pied d’appui à plat, pointé vers l’avant.',
+    cu: ['Genou dans l’axe du pied.', 'Bras devant pour l’équilibre.', 'Remonte en poussant dans le talon.'],
+    mo: ['60,18 60,28 60,54 70,36 86,36 70,36 86,36 60,74 60,92 74,70 94,70', '64,40 58,50 48,74 72,52 88,50 72,52 88,50 66,78 58,92 80,82 104,80'], st: 1.6, ho: 0.4});
+
+  V('fe', 1, 'fe_arr', 'Fente arrière courte', {bi: true, c: 'Recule une jambe d’un petit pas et fléchis les deux genoux sans descendre trop bas, puis reviens pieds joints. Tu peux poser une main sur un mur pour l’équilibre.',
+    ft: 'Pied avant à plat, pointé vers l’avant. Talon arrière levé.', cu: ['Buste droit.', 'Pousse dans le talon avant pour revenir.'],
+    mo: [SIDE, '60,22 60,32 60,58 62,44 64,56 62,44 64,56 76,74 76,92 52,84 40,90'], st: 1.1});
+  tag('fentes', 'fe', 2);
+  V('fe', 3, 'fe_halt', 'Fentes arrière avec haltères', {eq: 'halt', c: 'Un haltère dans chaque main, bras le long du corps. Recule une jambe en grande fente, genou arrière près du sol, puis reviens. Alterne les jambes.',
+    ft: 'Pied avant à plat, pointé vers l’avant. Talon arrière levé.', cu: ['Épaules basses, haltères le long du corps.', 'Genou avant au-dessus de la cheville.', 'Expire en remontant.'],
+    mo: [SIDE, '60,22 60,32 60,58 60,46 60,60 62,46 62,60 80,72 80,92 46,86 30,90'], st: 1.2});
+  V('fe', 4, 'fe_genou', 'Fente arrière + montée de genou', {bi: true, c: 'Fente arrière profonde, puis en remontant ramène la jambe arrière devant toi, genou à hauteur de hanche, et tiens une seconde en équilibre avant de redescendre en fente.',
+    ft: 'Pied d’appui à plat, pointé vers l’avant.', cu: ['Monte le genou haut.', 'Tiens l’équilibre.', 'Redescends en contrôle.'],
+    mo: [LUNGE, '60,18 60,28 60,54 52,42 56,30 68,42 64,54 60,74 60,92 76,58 74,78'], st: 1.0, ho: 0.5});
+  V('fe', 5, 'fe_saut', 'Fentes sautées', {imp: true, c: 'Depuis une fente, saute et change de jambe en l’air pour retomber en fente de l’autre côté. Enchaîne sans pause, genou arrière près du sol.',
+    a: 'Version sans saut : fentes alternées rapides.', cu: ['Change de jambe en l’air.', 'Réception souple.', 'Buste droit.'],
+    mo: [LUNGE, '60,10 60,20 60,46 54,30 58,20 66,30 62,40 66,62 70,80 54,64 46,80', '60,20 60,30 60,56 54,44 58,56 66,44 62,56 46,86 30,90 82,70 82,92'], cyc: true, st: 0.45, ho: 0});
+
+  V('ul', 1, 'ul_equi', 'Équilibre genou levé', {bi: true, c: 'Debout sur une jambe, monte l’autre genou à hauteur de hanche et fais de petites flexions de la jambe d’appui, bras écartés pour l’équilibre.',
+    ft: 'Pied d’appui ancré, orteils bien étalés.', cu: ['Regarde un point fixe.', 'Bassin bien horizontal.'],
+    mo: ['60,18 60,28 60,54 46,32 34,34 74,32 86,34 60,74 60,92 74,58 72,78', '60,22 60,32 59,58 46,36 34,38 74,36 86,38 64,76 60,92 74,62 72,82'], st: 1.2});
+  V('ul', 2, 'ul_split', 'Fente sur place', {bi: true, c: 'Pieds décalés en fente, sans bouger les pieds : descends verticalement jusqu’à frôler le sol avec le genou arrière, puis remonte. Toutes les répétitions du même côté.',
+    ft: 'Pied avant à plat. Talon arrière levé, pieds écartés de la largeur des hanches.', cu: ['Descends tout droit, comme dans un ascenseur.', 'Genou avant stable.'],
+    mo: ['60,16 60,26 60,52 54,40 58,52 66,40 62,52 76,70 82,92 48,72 34,90', LUNGE], st: 1.1});
+  V('ul', 3, 'ul_step', 'Montée sur marche ou chaise basse', {bi: true, eq: 'chaise', c: 'Pose un pied entier sur une marche ou une chaise basse et stable. Pousse dans ce pied pour monter, sans t’aider de la jambe du bas, puis redescends lentement.',
+    a: 'Chaise calée contre un mur. Une marche d’escalier marche aussi.', cu: ['Pousse dans le talon du haut.', 'Redescends en trois secondes.'],
+    mo: ['50,18 50,28 50,54 50,42 52,56 50,42 52,56 64,62 70,78 50,74 50,92', '70,4 70,14 70,40 70,28 72,42 70,28 72,42 70,60 70,78 62,62 62,74'], x: ['62,78 96,78 96,92'], st: 1.3});
+  V('ul', 4, 'ul_bulg', 'Fente bulgare', {bi: true, eq: 'chaise', c: 'Dos à une chaise, pose le dessus du pied arrière sur l’assise. Descends en fente jusqu’à frôler le sol avec le genou arrière, puis remonte en poussant dans le pied avant.',
+    a: 'Le pied avant doit être assez loin pour que le genou reste au-dessus de la cheville.', ft: 'Pied avant à plat, pointé vers l’avant. Dessus du pied arrière sur la chaise.',
+    cu: ['Buste légèrement penché vers l’avant.', 'Pousse dans le talon avant.', 'Contrôle la descente.'],
+    mo: ['60,20 60,30 58,56 60,44 60,58 60,44 60,58 50,74 46,92 80,66 98,70', '56,32 56,42 58,66 56,54 56,68 56,54 56,68 44,72 44,92 76,86 98,70'], x: ['92,72 112,72', '108,72 108,92'], st: 1.3});
+  V('ul', 5, 'ul_skater', 'Squat patineur', {bi: true, c: 'Debout sur une jambe, l’autre pliée derrière toi. Descends jusqu’à poser doucement le genou arrière au sol, bras devant pour l’équilibre, puis remonte sans poser le pied.',
+    a: 'Pose un coussin sous le genou qui touche le sol.', cu: ['Penche le buste vers l’avant.', 'Genou arrière tout doux au sol.', 'Remonte sur une jambe.'],
+    mo: ['60,18 60,28 60,54 70,36 86,36 70,36 86,36 60,74 60,92 54,72 42,80', '66,34 60,44 52,68 72,46 86,46 72,46 86,46 66,76 60,92 48,88 36,90'], st: 1.5});
+
+  V('ch', 1, 'ch_gm', 'Good morning (charnière de hanche)', {c: 'Mains derrière la tête, genoux légèrement fléchis. Penche le buste vers l’avant en poussant les fesses en arrière, dos bien plat, jusqu’à sentir l’arrière des cuisses, puis redresse-toi.',
+    ft: 'Pieds écartés de la largeur des hanches.', cu: ['Dos plat, poitrine ouverte.', 'Fesses vers l’arrière.', 'Serre les fessiers pour remonter.'],
+    mo: ['60,18 60,28 60,54 52,24 60,16 68,24 62,16 60,74 60,92 60,74 60,92', '30,44 38,46 62,54 36,36 30,38 40,34 32,36 64,74 62,92 64,74 62,92'], st: 1.4});
+  V('ch', 3, 'ch_1j', 'Charnière sur une jambe', {bi: true, c: 'Debout sur une jambe, penche le buste vers l’avant en tendant l’autre jambe derrière toi, jusqu’à former un T. Bassin bien horizontal, puis reviens debout.',
+    ft: 'Pied d’appui pointé vers l’avant, genou légèrement fléchi.', cu: ['Bassin face au sol.', 'Dos long de la tête au talon.', 'Remonte avec les fessiers.'],
+    mo: ['60,18 60,28 60,54 61,42 62,56 61,42 62,56 60,74 60,92 56,72 52,90', '30,50 38,52 64,56 40,64 42,78 42,64 44,78 64,74 64,92 86,56 106,52'], st: 1.5});
+  V('ch', 3, 'ch_rdl', 'Soulevé de terre jambes tendues', {eq: 'halt', c: 'Haltères devant les cuisses. Genoux légèrement fléchis, fais glisser les haltères le long des jambes en poussant les fesses en arrière, dos plat, jusqu’au milieu des tibias, puis remonte.',
+    ft: 'Pieds écartés de la largeur des hanches.', cu: ['Haltères près des jambes.', 'Dos plat, regard un peu devant.', 'Pousse les hanches vers l’avant pour remonter.'],
+    mo: [SIDE, '30,46 38,48 62,54 40,62 42,76 42,62 44,76 64,74 62,92 64,74 62,92'], st: 1.4});
+  V('ch', 4, 'ch_1jh', 'Soulevé de terre sur une jambe', {bi: true, eq: 'halt', c: 'Un haltère dans la main opposée à la jambe d’appui. Penche-toi en T en tendant la jambe libre derrière toi, l’haltère descend vers le pied, puis remonte.',
+    ft: 'Pied d’appui pointé vers l’avant, genou légèrement fléchi.', cu: ['Bassin bien à plat.', 'Haltère près de la jambe.', 'Contrôle la remontée.'],
+    mo: ['60,18 60,28 60,54 61,42 62,56 61,42 62,56 60,74 60,92 56,72 52,90', '30,50 38,52 64,56 40,64 42,80 42,64 44,80 64,74 64,92 86,56 106,52'], st: 1.6});
+
+  tag('pont', 'po', 1);
+  V('po', 2, 'po_pause', 'Pont fessier avec tenue', {c: 'Allongé sur le dos, monte le bassin et tiens trois secondes en haut en serrant fort les fessiers, puis redescends lentement.',
+    ft: 'Pieds parallèles, écartés de la largeur des hanches, talons près des fesses.', cu: ['Serre les fessiers en haut.', 'Tiens trois secondes.', 'Côtes basses, ne cambre pas.'],
+    mo: [PS.pontA, PS.pontB], st: 1.2, ho: 2.4});
+  V('po', 3, 'po_1j', 'Pont fessier sur une jambe', {bi: true, c: 'Allongé sur le dos, un pied au sol, l’autre jambe tendue vers le plafond. Pousse dans le talon au sol pour monter le bassin bien droit, puis redescends.',
+    ft: 'Pied d’appui près des fesses, pointé vers l’avant.', cu: ['Bassin horizontal.', 'Pousse dans le talon.'],
+    mo: ['18,86 28,84 60,86 40,88 56,90 40,88 56,90 78,66 86,90 86,60 102,48', '18,86 28,84 64,58 40,88 56,90 40,88 56,90 84,52 90,90 92,42 108,30 46,70'], st: 1.3, ho: 0.6});
+  V('po', 4, 'po_chaise', 'Hip thrust épaules sur chaise', {eq: 'chaise', c: 'Haut du dos appuyé contre l’assise d’une chaise calée, pieds au sol. Monte le bassin jusqu’à l’horizontale, menton rentré, puis redescends. Avec haltère posé sur les hanches si tu en as un.',
+    ft: 'Pieds à plat, écartés de la largeur des hanches, tibias verticaux en haut.', cu: ['Menton rentré.', 'Bassin jusqu’à l’horizontale.', 'Serre les fessiers en haut.'],
+    mo: ['20,62 30,68 50,86 30,72 40,80 30,72 40,80 70,70 80,92 72,70 82,92', '20,62 30,66 60,68 30,72 40,80 30,72 40,80 76,64 80,92 78,64 82,92'], x: ['12,72 38,72 38,92'], st: 1.2, ho: 0.8});
+  V('po', 5, 'po_1jc', 'Hip thrust sur une jambe', {bi: true, eq: 'chaise', c: 'Même position que le hip thrust, mais une seule jambe au sol, l’autre genou ramené vers la poitrine. Monte le bassin bien droit, puis redescends.',
+    cu: ['Bassin bien horizontal.', 'Pousse dans le talon.'],
+    mo: ['20,62 30,68 50,86 30,72 40,80 30,72 40,80 70,70 80,92 62,66 70,52', '20,62 30,66 60,68 30,72 40,80 30,72 40,80 76,64 80,92 70,52 80,40'], x: ['12,72 38,72 38,92'], st: 1.2, ho: 0.8});
+
+  V('la', 1, 'la_pas', 'Pas chassés en demi-squat', {c: 'En demi-squat, fais trois pas sur le côté sans te relever, puis trois pas dans l’autre sens. Pieds parallèles, ne les colle jamais.',
+    cu: ['Reste bas.', 'Genoux vers l’extérieur.'],
+    mo: ['56,22 56,32 56,58 48,42 52,50 64,42 60,50 48,76 44,92 64,76 66,92', '64,22 64,32 64,58 56,42 60,50 72,42 68,50 54,76 48,92 76,76 82,92'], st: 0.7, ho: 0});
+  V('la', 2, 'la_fente', 'Fente latérale', {bi: true, c: 'Pieds très écartés, plie une jambe en poussant les fesses en arrière, l’autre jambe reste tendue. Reviens au centre en poussant dans le pied.',
+    ft: 'Pieds parallèles, pointés vers l’avant, bien plus écartés que les hanches.', cu: ['Fesses en arrière.', 'Jambe tendue bien longue.', 'Pousse pour revenir au centre.'],
+    mo: ['60,18 60,28 60,54 52,40 56,46 68,40 64,46 50,74 40,92 70,74 80,92', '48,30 48,40 46,62 54,48 56,56 60,48 62,56 36,76 34,92 66,78 88,92'], st: 1.2});
+  V('la', 3, 'la_fente_h', 'Fente latérale avec haltère', {bi: true, eq: 'halt', c: 'Fente latérale en tenant un haltère contre la poitrine à deux mains. Descends en gardant le buste haut, puis reviens au centre.',
+    ft: 'Pieds parallèles, pointés vers l’avant, bien plus écartés que les hanches.', cu: ['Haltère contre la poitrine.', 'Talon bien au sol.'],
+    mo: ['60,18 60,28 60,54 54,40 60,36 66,40 60,36 50,74 40,92 70,74 80,92', '48,30 48,40 46,62 46,48 52,44 52,48 52,44 36,76 34,92 66,78 88,92'], st: 1.3});
+  V('la', 4, 'la_cosaque', 'Squat cosaque', {c: 'Pieds très écartés, descends sur une jambe aussi bas que possible, l’autre jambe tendue, orteils vers le plafond. Passe par le bas pour rejoindre l’autre côté.',
+    a: 'Garde le talon de la jambe pliée au sol. Mains devant toi pour l’équilibre.', cu: ['Talon au sol.', 'Passe par le bas.', 'Buste haut.'],
+    mo: ['44,40 44,50 40,70 54,56 58,62 60,56 64,62 30,80 30,92 68,84 94,86', '60,30 60,40 60,64 52,50 56,56 68,50 64,56 44,78 26,92 76,78 94,92', '76,40 76,50 80,70 66,56 62,62 60,56 56,62 90,80 90,92 52,84 26,86'], cyc: true, st: 1.2});
+
+  V('iso', 1, 'iso_sq', 'Squat tenu', {iso: true, d: [20, 30, 40], c: 'Descends en demi-squat ou plus bas et tiens la position, bras tendus devant toi, poids dans les talons. Respire calmement.',
+    ft: 'Pieds écartés de la largeur des épaules.', cu: ['Respire.', 'Poids dans les talons.', 'Tiens encore.'], mo: [SQ_HALF, SQ_BOT], st: 2.4, ho: 2});
+  V('iso', 2, 'iso_mur', 'Chaise contre le mur', {iso: true, eq: 'mur', d: [25, 40, 50], c: 'Dos plaqué contre un mur, descends jusqu’à avoir les cuisses parallèles au sol, genoux à angle droit, et tiens. Mains sur les cuisses ou bras croisés.',
+    ft: 'Pieds écartés de la largeur des hanches, assez loin du mur pour que les genoux restent au-dessus des chevilles.', cu: ['Dos collé au mur.', 'Respire.', 'Encore un peu.'],
+    mo: ['46,24 46,34 46,62 50,48 56,58 50,48 56,58 70,62 70,92 72,62 72,92', '46,25 46,35 46,62 50,49 56,59 50,49 56,59 70,62 70,92 72,62 72,92'], x: ['40,4 40,92'], st: 2.4, ho: 1});
+  V('iso', 4, 'iso_mur1', 'Chaise contre le mur, une jambe', {iso: true, bi: true, eq: 'mur', d: [15, 20, 30], c: 'En chaise contre le mur, tends une jambe devant toi et tiens sur l’autre. Bassin bien horizontal.',
+    cu: ['Bassin horizontal.', 'Respire.'], mo: ['46,24 46,34 46,62 50,48 56,58 50,48 56,58 70,62 70,92 72,62 92,62', '46,25 46,35 46,62 50,49 56,59 50,49 56,59 70,62 70,92 72,62 92,62'], x: ['40,4 40,92'], st: 2.4, ho: 1});
+
+  V('mo', 1, 'mo_mol', 'Montées sur pointes', {c: 'Debout, monte le plus haut possible sur la pointe des pieds, tiens une seconde, puis redescends lentement. Main sur un mur si besoin.',
+    ft: 'Pieds parallèles, écartés de la largeur des hanches.', cu: ['Monte haut.', 'Redescends lentement.'], mo: [SIDE, '60,14 60,24 60,50 61,38 62,52 61,38 62,52 60,70 62,88 60,70 62,88'], st: 0.9, ho: 0.6});
+  V('mo', 3, 'mo_mol1', 'Montées sur une pointe', {bi: true, c: 'Sur une seule jambe, monte sur la pointe du pied puis redescends lentement, talon sous le niveau de l’orteil si tu es sur une marche. Un doigt sur le mur pour l’équilibre.',
+    cu: ['Monte haut.', 'Trois secondes pour descendre.'], mo: ['60,18 60,28 60,54 61,42 62,56 61,42 62,56 60,74 60,92 56,74 50,84', '60,14 60,24 60,50 61,38 62,52 61,38 62,52 60,70 62,88 56,70 50,80'], st: 1.0, ho: 0.6});
+
+  V('mo', 4, 'mo_saut', 'Sauts sur pointes', {imp: true, c: 'Petits sauts rapides sur l’avant des pieds, genoux presque tendus, comme à la corde à sauter. Talons qui ne touchent pas le sol.',
+    cu: ['Léger sur les pieds.', 'Rythme régulier.'], mo: [SIDE, '60,12 60,22 60,48 61,36 62,50 61,36 62,50 60,68 62,86 60,68 62,86'], st: 0.25, ho: 0});
+
+  /* ================= HAUT DU CORPS ================= */
+  V('ph', 1, 'ph_incl', 'Pompes inclinées', {c: 'Mains sur un plan stable et surélevé (table, plan de travail, dossier calé), corps bien droit. Descends la poitrine vers le bord, puis repousse.',
+    a: 'Plus le support est haut, plus c’est facile.', cu: ['Corps gainé, comme une planche.', 'Coudes à quarante-cinq degrés.', 'Expire en poussant.'],
+    mo: ['24,48 34,52 70,74 32,60 32,70 34,60 34,70 88,84 104,91 90,84 106,91', '24,58 34,62 70,78 44,66 32,70 46,66 34,70 88,86 104,91 90,86 106,91'], x: ['14,70 40,70', '38,70 38,92'], st: 1.0});
+  tag('pompes1', 'ph', 2);
+  tag('pompes2', 'ph', 3);
+  V('ph', 3, 'ph_floor', 'Développé au sol avec haltères', {eq: 'halt', c: 'Allongé sur le dos, genoux pliés, un haltère dans chaque main. Pousse les haltères vers le plafond, puis redescends jusqu’à poser doucement les coudes au sol.',
+    cu: ['Pousse vers le plafond.', 'Coudes à quarante-cinq degrés.', 'Redescends doucement.'],
+    mo: ['18,84 28,86 62,86 36,90 34,80 38,90 36,80 78,70 88,90 80,70 90,90', '18,84 28,86 62,86 30,70 30,56 32,70 32,56 78,70 88,90 80,70 90,90'], st: 1.0});
+  tag('pompes3', 'ph', 4);
+  V('ph', 4, 'ph_dia', 'Pompes diamant', {c: 'Mains rapprochées sous la poitrine, pouces et index formant un losange. Descends en gardant les coudes serrés le long du corps, puis repousse.',
+    a: 'Sur les genoux si la forme se dégrade.', cu: ['Coudes serrés.', 'Corps gainé.', 'Expire en poussant.'], mo: [PUSH_A, PUSH_B], st: 1.1});
+  V('ph', 4, 'ph_decl', 'Pompes pieds surélevés', {eq: 'chaise', c: 'Pieds posés sur une chaise, mains au sol sous les épaules. Descends la poitrine vers le sol en gardant le corps droit, puis repousse.',
+    cu: ['Ne creuse pas le dos.', 'Poitrine vers le sol.'], mo: ['24,62 34,64 68,58 34,78 34,92 36,78 36,92 86,54 100,50 88,54 102,50', '24,78 34,80 68,64 48,86 34,92 50,86 36,92 86,56 100,50 88,56 102,50'], x: ['92,52 114,52', '110,52 110,92'], st: 1.1});
+  V('ph', 5, 'ph_arch', 'Pompes archer', {c: 'Mains très écartées. Descends vers une main en gardant l’autre bras presque tendu, remonte, puis descends vers l’autre côté.',
+    a: 'Version intermédiaire : pompes très écartées.', cu: ['Bras opposé tendu.', 'Alterne les côtés.'], mo: [PUSH_A, PUSH_B], st: 1.3});
+  V('ph', 5, 'ph_explo', 'Pompes explosives', {imp: true, c: 'Descends en pompe, puis pousse assez fort pour que les mains quittent le sol. Réceptionne-toi coudes souples et enchaîne.',
+    cu: ['Pousse fort.', 'Réception coudes souples.'], mo: [PUSH_B, '22,46 32,52 70,74 34,62 32,80 36,62 34,80 88,84 104,91 90,84 106,91'], st: 0.6, ho: 0.2});
+
+  V('pv', 1, 'pv_ytw', 'Y-T-W debout', {c: 'Debout, buste légèrement penché, bras tendus. Dessine un Y bras levés, puis un T bras à l’horizontale, puis un W coudes pliés, en serrant les omoplates à chaque lettre.',
+    cu: ['Serre les omoplates.', 'Pouces vers le plafond.'],
+    mo: ['60,18 60,28 60,54 50,18 42,6 70,18 78,6 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 46,30 32,30 74,30 88,30 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 46,40 44,26 74,40 76,26 55,74 55,92 65,74 65,92'], cyc: true, st: 1.2});
+  V('pv', 2, 'pv_dev', 'Développé épaules avec haltères', {eq: 'halt', c: 'Debout, haltères à hauteur d’épaules, paumes vers l’avant. Pousse les bras au-dessus de la tête sans cambrer, puis redescends lentement.',
+    cu: ['Ventre gainé, ne cambre pas.', 'Expire en poussant.'], mo: ['60,18 60,28 60,54 50,36 52,24 70,36 68,24 59,74 59,92 61,74 61,92', PS.up], st: 1.1});
+  V('pv', 3, 'pv_pike', 'Pompes piquées', {c: 'En V inversé, hanches hautes comme dans le chien tête en bas. Plie les coudes pour amener le sommet de la tête vers le sol entre les mains, puis repousse.',
+    cu: ['Hanches hautes.', 'Tête vers le sol, entre les mains.'], mo: [PS.chien, '28,84 36,74 70,34 22,74 22,92 24,74 24,92 85,61 100,92 86,62 102,92'], st: 1.2});
+  V('pv', 4, 'pv_pike_s', 'Pompes piquées pieds surélevés', {eq: 'chaise', c: 'Pieds sur une chaise, hanches au-dessus des épaules. Plie les coudes pour amener la tête vers le sol, puis repousse.',
+    cu: ['Hanches au-dessus des épaules.', 'Coudes vers l’arrière.'], mo: ['40,72 44,62 64,36 34,78 26,92 36,78 28,92 82,40 98,52 84,40 100,52', '32,86 38,76 64,38 26,76 26,92 28,76 28,92 82,40 98,52 84,40 100,52'], x: ['92,54 114,54', '110,54 110,92'], st: 1.3});
+  V('pv', 5, 'pv_mur', 'Marche au mur', {eq: 'mur', c: 'En planche, pieds contre le mur. Monte les pieds le long du mur en rapprochant les mains, jusqu’où tu te sens en sécurité, puis redescends pas à pas.',
+    a: 'Sol dégagé, pas de meuble autour. Monte seulement jusqu’où tu sais redescendre.', cu: ['Ventre gainé.', 'Petits pas des mains.', 'Redescends en contrôle.'],
+    mo: [PLANK, '30,72 36,60 70,40 32,76 32,92 34,76 34,92 92,32 108,28 94,32 110,26'], x: ['112,4 112,92'], st: 1.8, ho: 0.8});
+
+  V('ti', 1, 'ti_ytw', 'Y-T-W allongé', {c: 'Allongé sur le ventre, front sur une serviette. Décolle les bras tendus en Y, puis en T, puis en W, en serrant les omoplates. Les jambes restent au sol.',
+    cu: ['Serre les omoplates.', 'Nuque longue.'], mo: ['20,84 30,84 62,86 18,84 6,82 20,84 8,82 84,87 104,88 86,87 106,88', '18,80 30,82 62,86 18,74 6,70 20,74 8,70 84,87 104,88 86,87 106,88'], st: 1.2, ho: 0.6});
+  V('ti', 2, 'ti_nage', 'Nage au sol', {c: 'Allongé sur le ventre, poitrine et jambes légèrement décollées. Lève un bras et la jambe opposée, puis change, comme si tu nageais le crawl.',
+    a: 'Évite en cas de douleur lombaire aiguë.', cu: ['Bras et jambe opposés.', 'Regard vers le sol.'],
+    mo: ['18,80 30,82 62,86 18,74 6,70 40,82 52,84 84,82 104,78 86,87 106,88', '18,80 30,82 62,86 40,82 52,84 18,74 6,70 84,87 104,88 86,82 106,78'], st: 0.7, ho: 0});
+  tag('rowing', 'ti', 2);
+  V('ti', 3, 'ti_inv', 'Planche inversée', {c: 'Assis, mains au sol derrière toi, doigts vers les pieds. Pousse dans les mains et les talons pour monter le bassin jusqu’à aligner épaules, hanches et pieds, en serrant les omoplates.',
+    cu: ['Bassin haut.', 'Poitrine ouverte.', 'Serre les omoplates.'], mo: ['40,46 42,56 46,84 36,72 30,90 38,72 32,90 72,86 100,88 72,86 100,88', '30,58 36,64 68,72 34,78 30,90 36,78 32,90 86,80 104,88 86,80 104,88'], st: 1.3, ho: 1});
+  V('ti', 3, 'ti_row1', 'Rowing un bras', {bi: true, eq: 'halt', c: 'Une main et un genou en appui sur une chaise, dos plat. Tire l’haltère vers la hanche en serrant l’omoplate, puis redescends lentement.',
+    cu: ['Coude vers la hanche.', 'Dos plat, ne tourne pas le buste.'], mo: ['28,40 38,44 70,52 34,60 32,74 42,62 42,78 68,72 66,92 70,72 68,92', '28,40 38,44 70,52 34,60 32,74 56,54 48,62 68,72 66,92 70,72 68,92'], x: ['20,74 44,74', '42,74 42,92'], st: 1.0});
+  V('ti', 4, 'ti_table', 'Tirage inversé sous une table', {c: 'Allongé sous une table solide, mains sur le bord. Corps gainé, tire la poitrine vers le bord de la table, puis redescends lentement.',
+    a: 'Seulement avec une table très stable qui ne bascule pas. Vérifie-la avant.', cu: ['Corps gainé.', 'Poitrine vers la table.', 'Descends lentement.'],
+    mo: ['24,78 32,80 62,84 32,66 32,46 34,66 34,46 84,86 104,90 86,86 106,90', '24,58 32,60 62,72 44,54 32,46 46,54 34,46 84,84 104,90 86,84 106,90'], x: ['8,44 64,44', '12,44 12,92'], st: 1.3});
+  V('ti', 5, 'ti_reneg', 'Rowing en planche', {eq: 'halt', c: 'En planche, mains sur les haltères, pieds écartés. Tire un haltère vers la hanche sans faire pivoter le bassin, repose-le, puis l’autre.',
+    cu: ['Bassin immobile.', 'Pieds écartés pour la stabilité.'], mo: [PLANK, '26,58 36,64 70,78 35,78 34,92 46,64 44,72 88,84 104,91 90,84 106,91'], st: 0.9});
+
+  V('di', 1, 'di_sol', 'Dips au sol', {c: 'Assis, genoux pliés, mains au sol derrière toi, doigts vers les fesses. Décolle les fesses, plie les coudes vers l’arrière puis tends les bras.',
+    cu: ['Coudes vers l’arrière.', 'Épaules basses.'], mo: ['40,40 42,50 48,72 38,62 30,90 40,62 32,90 74,72 86,90 74,72 86,90', '40,50 42,60 48,80 52,72 30,90 54,72 32,90 74,76 86,90 74,76 86,90'], st: 1.0});
+  tag('dips', 'di', 2);
+  V('di', 3, 'di_ext', 'Extension triceps au-dessus de la tête', {eq: 'halt', c: 'Un haltère tenu à deux mains au-dessus de la tête. Plie les coudes pour descendre l’haltère derrière la nuque, coudes pointés vers le plafond, puis tends les bras.',
+    cu: ['Coudes serrés, vers le plafond.', 'Ne cambre pas.'], mo: ['60,18 60,28 60,54 56,10 60,0 64,10 60,0 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 56,8 60,22 64,8 60,22 55,74 55,92 65,74 65,92'], st: 1.1});
+  V('di', 4, 'di_tend', 'Dips sur chaise, jambes tendues', {eq: 'chaise', c: 'Mains sur le bord d’une chaise calée, jambes tendues devant toi, talons au sol. Descends jusqu’à coudes à angle droit, puis repousse.',
+    a: 'Chaise calée contre un mur.', cu: ['Fesses près de la chaise.', 'Épaules loin des oreilles.'],
+    mo: ['48,28 52,38 56,66 46,50 38,62 46,50 38,62 78,78 100,90 78,78 100,90', '48,40 52,50 56,78 38,58 38,62 38,58 38,62 78,84 100,90 78,84 100,90'], x: ['20,62 40,62 40,92'], st: 1.2});
+  V('di', 5, 'di_sphinx', 'Pompes sphinx', {c: 'En planche sur les avant-bras, mains à plat devant toi. Pousse dans les paumes pour décoller les coudes et tendre les bras, puis redescends doucement sur les avant-bras.',
+    cu: ['Corps droit.', 'Pousse dans les paumes.'], mo: [FARM, '28,58 38,64 70,76 36,80 26,90 36,80 26,90 88,84 104,91 90,84 106,91'], st: 1.2});
+
+  V('ep', 2, 'ep_elev', 'Élévations latérales', {eq: 'halt', c: 'Debout, haltères le long du corps. Monte les bras sur les côtés jusqu’à l’horizontale, coudes légèrement fléchis, puis redescends en trois secondes.',
+    cu: ['Monte jusqu’aux épaules, pas plus.', 'Redescends lentement.'], mo: ['60,18 60,28 60,54 54,42 52,56 66,42 68,56 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 46,30 32,30 74,30 88,30 55,74 55,92 65,74 65,92'], st: 1.1});
+  V('ep', 3, 'ep_ours', 'Position de l’ours', {iso: true, d: [20, 30, 40], c: 'À quatre pattes, décolle les genoux de quelques centimètres et tiens, dos plat, sans bouger. Mains sous les épaules, genoux sous les hanches.',
+    cu: ['Genoux à deux doigts du sol.', 'Dos plat.', 'Respire.'], mo: ['26,54 34,54 80,56 34,74 34,92 36,74 36,92 82,82 98,92 84,82 100,92', '26,54 34,54 80,55 34,74 34,92 36,74 36,92 82,81 98,92 84,81 100,92'], st: 2.0, ho: 1});
+  V('ep', 4, 'ep_marche_ours', 'Marche de l’ours', {c: 'En position de l’ours, genoux décollés, avance de quatre petits pas (main et pied opposés ensemble), puis recule de quatre pas. Dos plat.',
+    cu: ['Main et pied opposés.', 'Genoux bas.'], mo: ['26,54 34,54 80,56 34,74 34,92 40,72 44,88 82,82 98,92 88,80 104,90', '22,54 30,54 76,56 36,72 38,88 30,74 30,92 82,80 96,90 80,82 94,92'], st: 0.6, ho: 0});
+
+  V('br', 1, 'br_serv', 'Curl isométrique à la serviette', {iso: true, d: [20, 25, 30], c: 'Debout sur le milieu d’une serviette, tiens-en les deux bouts, coudes à angle droit. Tire vers le haut de toutes tes forces sans bouger, et tiens.',
+    cu: ['Tire fort.', 'Respire, ne bloque pas.'], mo: ['60,18 60,28 60,54 56,42 58,34 64,42 62,34 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 56,42 58,33 64,42 62,33 55,74 55,92 65,74 65,92'], st: 2, ho: 1});
+  V('br', 2, 'br_curl', 'Curl biceps', {eq: 'halt', c: 'Debout, haltères le long du corps, paumes vers l’avant. Plie les coudes pour monter les haltères vers les épaules sans bouger les coudes, puis redescends lentement.',
+    cu: ['Coudes collés au corps.', 'Redescends en trois secondes.'], mo: ['60,18 60,28 60,54 54,42 54,56 66,42 66,56 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 54,42 54,30 66,42 66,30 55,74 55,92 65,74 65,92'], st: 1.0});
+  V('br', 3, 'br_curlpress', 'Curl marteau et développé', {eq: 'halt', c: 'Curl avec les paumes face à face, puis enchaîne un développé au-dessus de la tête. Redescends en sens inverse.',
+    cu: ['Ventre gainé.', 'Mouvement fluide.'], mo: ['60,18 60,28 60,54 54,42 54,56 66,42 66,56 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 54,42 54,30 66,42 66,30 55,74 55,92 65,74 65,92', PS.up], cyc: true, st: 0.9});
+
+  /* ================= TRONC ================= */
+  V('gf', 1, 'gf_genou', 'Planche sur les genoux', {iso: true, d: [20, 30, 40], k: 'gain', c: 'Avant-bras au sol, coudes sous les épaules, genoux au sol. Aligne épaules, hanches et genoux, ventre rentré, et tiens.',
+    cu: ['Ventre rentré.', 'Respire.', 'Fesses alignées.'], mo: ['28,62 38,68 66,80 38,88 22,90 38,88 22,90 84,90 100,88 84,90 100,88', '28,61 38,67 66,79 38,88 22,90 38,88 22,90 84,90 100,88 84,90 100,88'], st: 2, ho: 1});
+  tag('planche', 'gf', 2, {iso: true, k: 'gain'});
+  V('gf', 3, 'gf_taps', 'Planche, touchers d’épaules', {k: 'gain', c: 'En planche sur les mains, pieds écartés. Touche une épaule avec la main opposée, repose, puis change, sans faire bouger le bassin.',
+    cu: ['Bassin immobile.', 'Lentement.'], mo: [PLANK, '26,58 36,64 70,78 35,78 34,92 42,66 38,62 88,84 104,91 90,84 106,91'], st: 0.8, ho: 0.2});
+  V('gf', 4, 'gf_cmdo', 'Planche commando', {k: 'gain', c: 'Depuis la planche sur les avant-bras, monte sur une main puis l’autre jusqu’à la planche bras tendus, puis redescends sur un avant-bras puis l’autre. Change de bras qui commence.',
+    cu: ['Bassin stable.', 'Pieds écartés.'], mo: [FARM, PLANK], st: 0.9, ho: 0.2});
+  V('gf', 5, 'gf_long', 'Planche longue', {iso: true, d: [20, 25, 35], k: 'gain', c: 'Planche sur les avant-bras, mais coudes posés loin devant la tête. Serre fort les fessiers et le ventre, et tiens. Beaucoup plus dur que la planche normale.',
+    cu: ['Serre les fessiers.', 'Respire.'], mo: ['28,64 38,70 70,80 26,88 14,90 26,88 14,90 88,85 104,91 90,85 106,91', '28,63 38,69 70,79 26,88 14,90 26,88 14,90 88,85 104,91 90,85 106,91'], st: 2, ho: 1});
+
+  V('gl', 1, 'gl_genou', 'Planche latérale sur le genou', {iso: true, bi: true, d: [15, 20, 30], k: 'gain', c: 'Couché sur le côté, avant-bras au sol sous l’épaule, genoux pliés. Monte le bassin pour aligner tête, hanches et genoux, et tiens.',
+    cu: ['Bassin haut.', 'Respire.'], mo: ['94,46 84,52 56,72 85,72 86,92 88,38 88,22 38,86 54,92 40,86 56,92', '94,45 84,51 56,71 85,72 86,92 88,37 88,21 38,86 54,92 40,86 56,92'], st: 2, ho: 1});
+  V('gl', 3, 'gl_lat', 'Planche latérale', {iso: true, bi: true, d: [20, 30, 40], k: 'gain', c: 'Appui sur l’avant-bras ou la main, pieds empilés, hanches hautes, bras libre vers le plafond. Tiens en respirant.',
+    ft: 'Pieds empilés, ou pied du dessus posé devant l’autre.', cu: ['Hanches hautes.', 'Respire.'], mo: [LAT_A, LAT_B], st: 1.4, ho: 1.4});
+  V('gl', 4, 'gl_rot', 'Planche latérale avec rotation', {bi: true, k: 'gain', c: 'En planche latérale, passe le bras libre sous le buste en tournant les épaules vers le sol, puis ouvre de nouveau vers le plafond.',
+    cu: ['Hanches hautes.', 'Suis ta main des yeux.'], mo: [LAT_B, '94,50 84,56 56,62 85,72 86,92 74,70 62,82 38,82 24,92 40,83 26,92'], st: 1.2});
+  V('gl', 5, 'gl_jambe', 'Planche latérale, jambe levée', {iso: true, bi: true, d: [15, 20, 30], k: 'gain', c: 'En planche latérale, lève la jambe du dessus tendue et tiens, hanches hautes.',
+    cu: ['Jambe haute et tendue.', 'Respire.'], mo: [LAT_B, '94,46 84,52 52,72 85,72 86,92 88,38 88,22 38,82 24,92 36,70 20,62'], st: 1.6, ho: 1.4});
+
+  V('ab', 1, 'ab_deadbug', 'Dead bug', {k: 'gain', c: 'Allongé sur le dos, bras tendus vers le plafond, genoux pliés à angle droit au-dessus des hanches. Tends lentement un bras en arrière et la jambe opposée, sans décoller le bas du dos, puis change.',
+    cu: ['Bas du dos collé au sol.', 'Bras et jambe opposés.', 'Expire en tendant.'],
+    mo: ['18,84 28,86 62,86 30,70 30,56 32,70 32,56 66,66 82,66 68,66 84,66', '18,84 28,86 62,86 22,76 10,72 32,70 32,56 82,80 104,84 68,66 84,66'], st: 1.4});
+  tag('birddog', 'ab', 2, {k: 'gain'});
+  V('ar', 2, 'ab_velo', 'Crunch vélo', {k: 'gain', c: 'Allongé sur le dos, mains aux tempes, épaules décollées. Amène un coude vers le genou opposé en tendant l’autre jambe, puis change, lentement.',
+    cu: ['Tourne les épaules, pas juste les coudes.', 'Lentement.'], mo: ['22,78 30,82 62,86 34,74 28,72 38,76 30,72 70,66 84,68 84,82 104,84', '22,78 30,82 62,86 38,76 30,72 34,74 28,72 84,82 104,84 70,66 84,68'], st: 0.8, ho: 0.2});
+  V('ab', 3, 'ab_creux', 'Position creuse', {iso: true, d: [15, 25, 35], k: 'gain', c: 'Allongé sur le dos, décolle épaules et jambes tendues, bras le long des oreilles, bas du dos plaqué au sol. Tiens en forme de banane.',
+    a: 'Plie les genoux si le bas du dos se décolle.', cu: ['Bas du dos au sol.', 'Respire.'], mo: ['22,76 30,80 62,86 20,74 8,70 22,74 10,70 84,82 106,78 86,82 108,78', '22,77 30,81 62,86 20,75 8,71 22,75 10,71 84,83 106,79 86,83 108,79'], st: 2, ho: 1});
+  V('ar', 4, 'ab_releves', 'Relevés de jambes', {k: 'gain', c: 'Allongé sur le dos, mains sous les fesses. Monte les jambes tendues jusqu’à la verticale, puis redescends lentement sans toucher le sol.',
+    cu: ['Bas du dos collé.', 'Redescends en trois secondes.'], mo: ['18,84 28,86 62,86 40,88 54,90 42,88 56,90 84,84 106,82 86,84 108,82', '18,84 28,86 62,86 40,88 54,90 42,88 56,90 62,64 62,40 64,64 64,40'], st: 1.3});
+  V('ab', 5, 'ab_vups', 'V-ups', {k: 'gain', c: 'Depuis la position creuse, monte en même temps buste et jambes tendues pour toucher tes pieds, puis redescends en contrôle sans te poser.',
+    cu: ['Mains vers les pieds.', 'Contrôle la descente.'], mo: ['22,76 30,80 62,86 20,74 8,70 22,74 10,70 84,82 106,78 86,82 108,78', '50,52 54,60 62,86 64,48 76,40 66,48 78,40 74,64 84,42 76,64 86,42'], st: 0.9});
+
+  V('ab', 4, 'ab_rock', 'Balancier en position creuse', {k: 'gain', c: 'En position creuse, bras tendus derrière la tête, balance-toi d’avant en arrière comme un bateau sans perdre la forme du corps.',
+    cu: ['Garde la forme de banane.', 'Petits balancements.'], mo: ['22,76 30,80 62,86 20,74 8,70 22,74 10,70 84,82 106,78 86,82 108,78', '24,72 32,77 62,88 22,70 10,66 24,70 12,66 84,86 106,86 86,86 108,86'], st: 0.6, ho: 0});
+  V('ar', 1, 'ar_crunch', 'Crunch', {k: 'gain', c: 'Allongé sur le dos, genoux pliés, mains aux tempes. Enroule le haut du dos pour décoller les omoplates en expirant, puis redescends lentement.',
+    cu: ['Expire en montant.', 'Regard vers les genoux.'], mo: ['18,84 28,86 62,86 22,78 14,80 24,78 16,80 78,66 88,90 80,66 90,90', '30,72 36,78 62,86 30,70 24,66 32,70 26,66 78,66 88,90 80,66 90,90'], st: 1.0});
+  V('ar', 3, 'ar_twist', 'Rotations du buste assis', {k: 'gain', c: 'Assis, buste incliné en arrière, pieds au sol ou décollés. Mains jointes, tourne le buste pour amener les mains d’un côté puis de l’autre. Avec un haltère si tu en as un.',
+    cu: ['Dos long.', 'Tourne les épaules.'], mo: ['48,46 50,56 60,82 58,64 70,62 60,64 72,62 78,66 90,80 80,66 92,80', '48,46 50,56 60,82 44,68 38,76 46,68 40,76 78,66 90,80 80,66 92,80'], st: 0.8, ho: 0});
+  V('ar', 5, 'ar_essuie', 'Essuie-glaces', {k: 'gain', c: 'Allongé sur le dos, bras en croix, jambes tendues à la verticale. Descends les jambes d’un côté sans toucher le sol, reviens au centre, puis de l’autre côté.',
+    a: 'Version plus simple : genoux pliés.', cu: ['Épaules au sol.', 'Contrôle la descente.'], mo: ['18,84 28,86 62,86 40,88 54,90 42,88 56,90 62,64 62,40 64,64 64,40', '18,84 28,86 62,86 40,88 54,90 42,88 56,90 72,70 82,52 74,70 84,52'], st: 1.3});
+
+  /* ================= CARDIO ================= */
+  V('ca', 1, 'ca_marche', 'Marche dynamique sur place', {k: 'cardio', c: 'Marche sur place en montant les genoux et en balançant les bras, rythme soutenu mais sans sauter.',
+    cu: ['Balance les bras.', 'Respire régulièrement.'], mo: ['60,18 60,28 60,54 54,42 58,52 66,42 62,48 66,66 64,82 60,74 60,92', '60,18 60,28 60,54 54,42 58,48 66,42 62,52 60,74 60,92 66,66 64,82'], st: 0.45, ho: 0});
+  V('ca', 1, 'ca_boxe', 'Boxe dans le vide', {k: 'cardio', c: 'Pieds décalés, genoux souples, poings devant le visage. Enchaîne des coups droits rapides, bras gauche, bras droit, en tournant légèrement les hanches.',
+    cu: ['Poings qui reviennent au visage.', 'Sautille sur place.'], mo: ['58,22 58,32 58,58 66,38 70,32 64,40 68,34 50,76 48,92 66,76 70,92', '58,22 58,32 58,58 66,38 70,32 76,32 92,30 50,76 48,92 66,76 70,92', '58,22 58,32 58,58 76,32 92,30 64,40 68,34 50,76 48,92 66,76 70,92'], cyc: true, st: 0.3, ho: 0});
+  tag('genoux', 'ca', 2, {k: 'cardio'});
+  V('ca', 2, 'ca_talon', 'Talons-fesses', {k: 'cardio', c: 'Cours sur place en ramenant les talons vers les fesses, buste droit, bras actifs.',
+    cu: ['Talons vers les fesses.', 'Reste léger sur les pieds.'], mo: ['60,18 60,28 60,54 54,42 56,54 66,42 64,54 60,74 60,92 56,74 44,66', '60,18 60,28 60,54 54,42 56,54 66,42 64,54 56,74 44,66 60,74 60,92'], st: 0.35, ho: 0});
+  tag('jacks', 'ca', 2, {k: 'cardio', imp: true});
+  tag('climbers', 'ca', 3, {k: 'cardio'});
+  V('ca', 3, 'ca_skate', 'Patineur', {k: 'cardio', imp: true, c: 'Bonds latéraux d’une jambe sur l’autre, la jambe libre croisée derrière, comme un patineur de vitesse. Réception souple, buste penché vers l’avant.',
+    a: 'Sans saut : grand pas latéral.', cu: ['Réception souple.', 'Bras qui accompagnent.'], mo: ['46,22 48,32 48,58 38,44 30,54 58,44 66,52 40,76 38,92 56,80 70,88', '74,22 72,32 72,58 82,44 90,54 62,44 54,52 80,76 82,92 64,80 50,88'], st: 0.5, ho: 0.1});
+  V('ca', 4, 'ca_sqjack', 'Squat jacks', {k: 'cardio', imp: true, c: 'Saute pieds écartés en descendant en squat, puis saute pieds joints en remontant. Mains devant la poitrine.',
+    cu: ['Descends bien.', 'Réceptions souples.'], mo: [FRONT, WIDE_SQ], st: 0.45, ho: 0});
+  V('ca', 4, 'ca_burpee_s', 'Burpee sans saut', {grp: 'burpee', k: 'cardio', c: 'Squat, mains au sol, recule les pieds en planche, ramène les pieds, relève-toi. Sans pompe ni saut, rythme régulier.',
+    cu: ['Gaine en planche.', 'Garde un rythme régulier.'], mo: [PS.stand, PS.crouch, PLANK, PS.crouch], cyc: true, st: 0.6, ho: 0});
+  tag('burpee', 'ca', 5, {grp: 'burpee', k: 'cardio', imp: true, mo: [PS.stand, PS.crouch, PLANK, PUSH_B, PLANK, PS.crouch, JUMP], cyc: true});
+  V('ca', 5, 'ca_etoile', 'Sauts en étoile', {k: 'cardio', imp: true, c: 'Depuis un demi-squat, saute en ouvrant bras et jambes en étoile, puis retombe en demi-squat pieds rapprochés.',
+    cu: ['Explose vers le haut.', 'Retombe en douceur.'], mo: [WIDE_SQ, '60,8 60,18 60,44 46,10 34,0 74,10 86,0 48,64 38,82 72,64 82,82'], st: 0.5, ho: 0.1});
+
+  /* ================= CORPS ENTIER ================= */
+  V('fb', 2, 'fb_chenille', 'Chenille', {c: 'Debout, penche-toi pour poser les mains au sol, avance les mains jusqu’à la planche, puis ramène les mains vers les pieds et redresse-toi.',
+    a: 'Plie les genoux autant que nécessaire.', cu: ['Gaine en planche.', 'Petits pas des mains.'], mo: [PS.stand, PS.fold, PLANK, PS.fold], cyc: true, st: 1.0, ho: 0});
+  V('fb', 3, 'fb_chen_pompe', 'Chenille avec pompe', {c: 'Même chose que la chenille, en ajoutant une pompe une fois en planche, avant de revenir debout.',
+    cu: ['Corps droit pendant la pompe.', 'Relève-toi en déroulant le dos.'], mo: [PS.stand, PS.fold, PLANK, PUSH_B, PLANK, PS.fold], cyc: true, st: 0.9, ho: 0});
+  V('fb', 4, 'fb_thruster', 'Squat et développé', {eq: 'halt', c: 'Haltères à hauteur d’épaules. Descends en squat, puis en remontant pousse les haltères au-dessus de la tête dans le même élan.',
+    cu: ['Utilise l’élan des jambes.', 'Expire en poussant.'], mo: ['66,30 58,40 44,66 64,40 66,30 64,40 66,30 72,68 62,92 72,68 62,92', '60,18 60,28 60,54 62,14 62,0 62,14 62,0 60,74 60,92 60,74 60,92'], st: 0.9});
+  V('fb', 4, 'fb_burpee_sq', 'Burpee et squat sauté', {imp: true, c: 'Un burpee complet, puis enchaîne directement un squat sauté avant le burpee suivant.',
+    cu: ['Gaine en planche.', 'Réception souple.'], mo: [PS.stand, PS.crouch, PLANK, PS.crouch, SQ_BOT, JUMP], cyc: true, st: 0.55, ho: 0});
+
+  /* ================= ÉCHAUFFEMENT ================= */
+  const W = (id, n, o) => mk(Object.assign({id, n, k: 'chauf', lv: 1, d: [30, 30, 30]}, o));
+  W('wu_bras', 'Moulinets de bras', {z: 'haut', c: 'Grands cercles avec les bras tendus, vers l’arrière puis vers l’avant, de plus en plus amples.', cu: ['Vers l’arrière.', 'Maintenant vers l’avant.'],
+    mo: [PS.stand, '60,18 60,28 60,54 46,30 32,30 74,30 88,30 55,74 55,92 65,74 65,92', PS.up, '60,18 60,28 60,54 46,30 32,30 74,30 88,30 55,74 55,92 65,74 65,92'], cyc: true, st: 0.5, ho: 0});
+  W('wu_rot', 'Rotations du buste', {z: 'haut', c: 'Pieds ancrés, bras souples, tourne le buste d’un côté puis de l’autre en laissant les bras s’enrouler autour du corps.', cu: ['Bassin fixe.', 'Laisse les bras suivre.'],
+    mo: ['58,18 59,28 60,54 50,34 40,32 64,36 52,34 55,74 55,92 65,74 65,92', '62,18 61,28 60,54 56,36 68,34 70,34 80,32 55,74 55,92 65,74 65,92'], st: 0.8, ho: 0});
+  W('wu_cheville', 'Chevilles et genoux', {z: 'bas', c: 'Pieds joints, mains sur les genoux légèrement fléchis, fais de petits cercles avec les genoux dans un sens puis dans l’autre. Termine par quelques cercles de chaque cheville.',
+    mo: ['56,28 56,38 54,62 58,50 62,70 58,50 62,70 64,74 60,92 64,74 60,92', '62,28 62,38 60,62 64,50 68,70 64,50 68,70 70,76 60,92 70,76 60,92'], st: 0.7, ho: 0});
+  W('wu_sqlent', 'Squats lents, grande amplitude', {z: 'bas', c: 'Squats très lents, en descendant aussi bas que confortable, bras devant toi. Ouvre bien les hanches en bas.', ft: 'Pieds écartés de la largeur des épaules, orteils légèrement ouverts.',
+    cu: ['Lentement.', 'Ouvre les genoux en bas.'], mo: [SQ_TOP, SQ_BOT], st: 2.0, ho: 0.4});
+  W('wu_fente', 'Fente arrière, bras levés', {z: 'bas', c: 'Recule en fente en levant les bras au-dessus de la tête pour étirer l’avant de la hanche, puis reviens. Alterne les jambes.',
+    mo: [SIDE, '58,20 58,30 58,56 54,14 54,2 62,14 62,2 80,70 80,92 44,84 28,90'], st: 1.4, ho: 0.4});
+  W('wu_gm', 'Charnière de hanche lente', {z: 'bas', c: 'Mains sur les hanches, penche le buste vers l’avant dos plat en poussant les fesses en arrière, puis redresse-toi. Réveille l’arrière des cuisses.',
+    mo: ['60,18 60,28 60,54 52,42 54,52 68,42 66,52 60,74 60,92 60,74 60,92', '30,44 38,46 62,54 48,44 58,52 50,44 60,52 64,74 62,92 64,74 62,92'], st: 1.6, ho: 0.3});
+  W('wu_hanche', 'Ouverture de hanche debout', {z: 'bas', c: 'Debout, monte un genou devant toi puis ouvre-le sur le côté en dessinant un grand cercle, et repose le pied. Alterne les jambes.',
+    mo: [PS.stand, '60,18 60,28 60,54 52,42 50,56 68,42 70,56 55,74 55,92 70,58 72,76', '60,18 60,28 60,54 52,42 50,56 68,42 70,56 55,74 55,92 80,62 82,80'], cyc: true, st: 0.7, ho: 0});
+  W('wu_inch', 'Chenille douce', {z: 'full', c: 'Penche-toi, pose les mains au sol (genoux pliés si besoin), avance les mains jusqu’à la planche, puis reviens et redresse-toi lentement.',
+    mo: [PS.stand, PS.fold, PLANK, PS.fold], cyc: true, st: 1.2, ho: 0});
+  W('wu_scap', 'Pompes scapulaires', {z: 'haut', c: 'En planche bras tendus (ou sur les genoux), sans plier les coudes : rapproche les omoplates en laissant la poitrine descendre un peu, puis repousse le sol pour les écarter.',
+    mo: [PLANK, '26,60 36,66 70,78 35,78 34,92 38,78 36,92 88,84 104,91 90,84 106,91'], st: 0.9, ho: 0.2});
+
+  /* ================= ÉTIREMENTS ================= */
+  const E = (id, n, o) => mk(Object.assign({id, n, t: 'y', k: 'etir', lv: 1, d: [30, 35, 40]}, o));
+  E('st_pecs', 'Étirement des pectoraux', {z: 'haut', c: 'Debout, croise les doigts derrière le dos, bras tendus. Ouvre la poitrine et éloigne doucement les mains du dos, épaules basses.',
+    mo: ['62,18 61,28 60,54 56,42 52,56 56,42 52,56 60,74 60,92 60,74 60,92', '63,17 61,28 60,54 54,44 46,58 54,44 46,58 60,74 60,92 60,74 60,92'], st: 2.4, ho: 1.2});
+  E('st_epaule', 'Étirement de l’épaule, bras croisé', {z: 'haut', bi: true, c: 'Amène un bras tendu devant la poitrine et tiens-le avec l’autre main au-dessus du coude. Épaule basse, loin de l’oreille.',
+    mo: ['60,18 60,28 60,54 70,34 48,34 66,44 70,36 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 70,34 46,33 66,44 70,35 55,74 55,92 65,74 65,92'], st: 2.4, ho: 1.2});
+  E('st_triceps', 'Étirement du triceps', {z: 'haut', bi: true, c: 'Lève un bras, plie le coude pour poser la main entre les omoplates. Avec l’autre main, pousse doucement le coude vers l’arrière.',
+    mo: ['60,18 60,28 60,54 54,8 60,24 68,14 56,8 55,74 55,92 65,74 65,92', '60,18 60,28 60,54 54,7 60,24 68,13 56,7 55,74 55,92 65,74 65,92'], st: 2.4, ho: 1.2});
+  E('st_mollet', 'Étirement du mollet au mur', {z: 'bas', bi: true, c: 'Mains contre un mur, une jambe tendue derrière, talon au sol, l’autre genou plié devant. Avance le bassin vers le mur jusqu’à sentir le mollet arrière.',
+    ft: 'Pied arrière pointé vers le mur, talon bien au sol.', mo: ['74,24 70,34 60,58 82,34 96,30 82,34 96,30 72,74 74,92 46,76 34,92', '76,24 72,34 62,58 84,34 96,30 84,34 96,30 74,74 76,92 48,76 34,92'], x: ['100,8 100,92'], st: 2.4, ho: 1.2});
+  E('st_fessier', 'Étirement des fessiers allongé', {z: 'bas', bi: true, c: 'Allongé sur le dos, pose une cheville sur le genou opposé. Attrape l’arrière de la cuisse du bas et ramène-la vers toi.',
+    mo: ['14,84 24,86 58,86 34,88 46,90 36,88 48,90 72,66 84,88 80,70 66,66', '14,84 24,86 58,86 40,78 62,68 42,78 62,70 66,62 70,80 74,64 60,60'], st: 2.4, ho: 1.4});
+
+  /* récupération entre les tours */
+  mk({id: 'repos', n: 'Récupération', k: 'recup', lv: 1, d: [30, 30, 30], c: 'Récupère debout : marche un peu, secoue les bras et les jambes, respire profondément par le nez. Bois une gorgée d’eau si besoin.',
+    mo: [REST_A, REST_B], st: 1.8, ho: 0.4});
+
+  /* les nouveaux exercices sont des mouvements tenus (la voix dit « reste dans cette position ») */
+  if (typeof HELD_EXTRA !== 'undefined') HOLD.concat(['planche']).forEach((id) => { if (HELD_EXTRA.indexOf(id) < 0) HELD_EXTRA.push(id); });
+  Object.keys(FAM).forEach((f) => FAM[f].sort((a, b) => a.tier - b.tier));
+
+  /* la liste « À travailler » peut contenir de nouveaux exercices : on la recharge */
+  try {
+    const raw = JSON.parse(localStorage.getItem('sf-state') || 'null');
+    if (raw && Array.isArray(raw.hard)) raw.hard.forEach((id) => { if (EXBY[id] && S.hard.indexOf(id) < 0) S.hard.push(id); });
+    if (raw && ['full', 'haut', 'bas'].indexOf(raw.fz) >= 0) S.fz = raw.fz;
+  } catch (e) { /* ignoré */ }
+  if (!S.fz) S.fz = 'full';
+
+  /* ================= ONGLET SÉANCE (mixte) : une seule variante par famille ================= */
+  const _pool = pool;
+  pool = function (phase, typ, level, gear, rand, used) {
+    const seen = new Set();
+    return _pool.apply(this, arguments).filter((e) => {
+      if (!e.fam) return true;
+      if (used.has('fam:' + e.fam) || seen.has(e.fam)) return false;
+      seen.add(e.fam); return true;
+    });
+  };
+  const _buildPhase = buildPhase;
+  buildPhase = function (ph, target, level, mix, gear, rand, used) {
+    const items = _buildPhase.apply(this, arguments);
+    items.forEach((it) => { if (it.ex.fam) used.add('fam:' + it.ex.fam); });
+    return items;
+  };
+
+  /* ================= COMPOSITEUR « SPORT » ================= */
+  const LV = {
+    work: [30, 40, 45],          /* effort d'un exercice dynamique (s) */
+    restRound: [45, 30, 20],     /* récupération entre deux tours */
+    rounds: [2, 3, 3],
+    tier: [[1, 2], [2, 3], [3, 5]],
+    finWork: [20, 30, 30], finRest: [20, 15, 10], finRounds: [2, 3, 3]
+  };
+  const FOCUS = {
+    full: {n: 'Corps entier', blocks: [
+      {n: 'Force', slots: [['sq', 'fe'], ['ph'], ['ch', 'po'], ['ti']]},
+      {n: 'Force et gainage', slots: [['fe', 'ul', 'la'], ['pv', 'di'], ['fb'], ['gf', 'gl']]},
+      {n: 'Corps entier', slots: [['po', 'ch', 'iso'], ['ep', 'br', 'di'], ['ab', 'ar'], ['gl', 'gf']]}],
+      warm: ['epaules', 'wu_bras', 'bassin', 'wu_sqlent', 'wu_fente', 'wu_inch', 'wu_scap', 'wu_gm'],
+      cool: ['quad', 'st_fessier', 'uttana', 'st_pecs', 'st_epaule', 'balasana']},
+    haut: {n: 'Haut du corps', blocks: [
+      {n: 'Poussée et tirage', slots: [['ph'], ['ti'], ['pv'], ['gf']]},
+      {n: 'Bras et épaules', slots: [['di'], ['ep'], ['br', 'fb'], ['ab', 'ar']]},
+      {n: 'Gainage et corps entier', slots: [['gl', 'gf'], ['fb', 'br', 'ep'], ['ar', 'ab', 'gf']]}],
+      warm: ['epaules', 'wu_bras', 'wu_rot', 'chatvache', 'wu_scap', 'wu_inch'],
+      cool: ['st_pecs', 'st_epaule', 'st_triceps', 'balasana', 'cobra', 'matsy']},
+    bas: {n: 'Bas du corps', blocks: [
+      {n: 'Force des jambes', slots: [['sq'], ['ch'], ['fe'], ['gf']]},
+      {n: 'Une jambe et fessiers', slots: [['ul'], ['po'], ['la'], ['ab', 'ar']]},
+      {n: 'Endurance', slots: [['iso', 'la', 'ul', 'fb'], ['mo'], ['gl', 'ar', 'ab']]}],
+      warm: ['bassin', 'wu_cheville', 'wu_sqlent', 'wu_hanche', 'wu_fente', 'wu_gm'],
+      cool: ['quad', 'anjan', 'st_fessier', 'uttana', 'st_mollet', 'baddha']}
+  };
+  const PULSE = ['ca_marche', 'genoux', 'jacks'];
+
+  function chooseVar(fam, level, gear, rand, used) {
+    const [lo, hi] = LV.tier[level - 1];
+    const ok = (e) => (!e.eq || gear.includes(e.eq)) && !used.has(e.id);
+    let c = (FAM[fam] || []).filter((e) => ok(e) && e.tier >= lo && e.tier <= hi);
+    if (!c.length) c = (FAM[fam] || []).filter((e) => ok(e) && e.tier <= hi && e.tier >= lo - 1).slice(-1);
+    if (!c.length) return null;
+    /* préférence pour le palier le plus haut du niveau, et pour le matériel qu'on a sorti */
+    return c.map((e) => ({e, k: rand() + (e.tier - lo) * 0.45 + (e.eq ? 0.5 : 0)})).sort((a, b) => b.k - a.k)[0].e;
+  }
+  /* variante plus simple pour le tour d'activation : sans matériel ni saut */
+  function regress(ex) {
+    if (!ex.fam || (!ex.eq && !ex.imp && ex.tier < 3)) return null;
+    const top = ex.tier >= 4 ? ex.tier - 2 : ex.tier - 1;
+    const c = FAM[ex.fam].filter((e) => e.tier <= top && !e.eq && !e.imp);
+    return c.length ? c[c.length - 1] : null;
+  }
+  const workOf = (ex, level) => ex.iso ? ex.d[level - 1] : LV.work[level - 1];
+  const mult = (ex) => ex.bi ? 2 : 1;
+  const item = (ex, dur, round, rounds, lbl, extra) => Object.assign({ex, dur: Math.max(10, r5(dur)), round, rounds, lbl}, extra || {});
+
+  function buildBlock(def, bi, level, gear, rand, used, rounds) {
+    const picks = [];
+    def.slots.forEach((slot) => {
+      const order = slot.slice().sort(() => rand() - 0.5);
+      for (const f of order) {
+        if (used.has('fam:' + f)) continue;
+        const ex = chooseVar(f, level, gear, rand, used);
+        if (ex) { picks.push(ex); used.add(ex.id); used.add('fam:' + f); break; }
+      }
+    });
+    if (!picks.length) return null;
+    const lbl = 'Bloc ' + bi + ' · ' + def.n;
+    const items = [], act = bi === 1;
+    if (act) rounds += 1;
+    for (let r = 1; r <= rounds; r++) {
+      if (r > 1) items.push(item(EXBY.repos, LV.restRound[level - 1], r, rounds, lbl, {rest: true}));
+      picks.forEach((ex) => {
+        if (r === 1 && act) {
+          const rg = regress(ex) || ex;
+          items.push(item(rg, workOf(rg, level) * 0.75, 1, rounds, lbl + ' · activation', {act: true}));
+        } else items.push(item(ex, workOf(ex, level), r, rounds, lbl, {work: true}));
+      });
+    }
+    return {id: 'main', n: lbl, lbl, items, picks};
+  }
+  function buildFinisher(level, gear, rand, used, R) {
+    const [lo, hi] = LV.tier[level - 1];
+    const c = FAM.ca.filter((e) => e.tier >= Math.max(1, lo - 1) && e.tier <= hi && !used.has(e.id) && (!e.eq || gear.includes(e.eq)));
+    const grp = new Set();
+    const picks = c.map((e) => ({e, k: rand() + e.tier * 0.3})).sort((a, b) => b.k - a.k).map((x) => x.e)
+      .filter((e) => { const g = e.grp || e.id; if (grp.has(g)) return false; grp.add(g); return true; }).slice(0, level === 1 ? 2 : 3);
+    if (!picks.length) return null;
+    picks.forEach((e) => used.add(e.id));
+    R = R || LV.finRounds[level - 1];
+    const lbl = 'Finisher cardio', items = [];
+    for (let r = 1; r <= R; r++) picks.forEach((ex) => {
+      items.push(item(ex, LV.finWork[level - 1], r, R, lbl, {work: true, fin: true}));
+      items.push(item(EXBY.repos, LV.finRest[level - 1], r, R, lbl, {rest: true, fin: true}));
+    });
+    return {id: 'main', n: lbl + ' · ' + LV.finWork[level - 1] + ' s effort / ' + LV.finRest[level - 1] + ' s repos', lbl, items, picks};
+  }
+  const cost = (items) => items.reduce((s, it) => s + it.dur * mult(it.ex), 0);
+
+  function composeSport(T, level, gear, seed, fz) {
+    const F = FOCUS[fz] || FOCUS.full, total = T * 60;
+    const rand = rng(seed * 7919 + T * 31 + level * 101 + fz.length * 977);
+    const used = new Set();
+    const Wt = Math.min(420, Math.max(180, r5(total * 0.14)));
+    const Ct = Math.min(360, Math.max(120, r5(total * 0.11)));
+    const Rt = Math.min(180, Math.max(60, r5(total * 0.05)));
+    let budget = total - Wt - Ct - Rt;
+
+    /* échauffement : mise en route cardio + mobilité ciblée, 30 s par mouvement */
+    const warm = [EXBY[PULSE[level - 1]]].concat(F.warm.map((id) => EXBY[id])).filter(Boolean);
+    const wItems = [];
+    let wSum = 0;
+    for (const ex of warm) { if (wSum + 30 * mult(ex) > Wt) break; wItems.push(item(ex, 30, 1, 1, 'Échauffement')); used.add(ex.id); wSum += 30 * mult(ex); }
+
+    /* blocs : on cherche la configuration la plus variée qui tient dans le temps
+       (plus de blocs d'abord, puis plus de tours), effort entre -15 % et +25 % */
+    const R0 = Math.min(4, LV.rounds[level - 1] + (T >= 40 ? 1 : 0));
+    let best = null;
+    const nbMax = F.blocks.length;
+    for (let nb = nbMax; nb >= 1; nb--) {
+      for (let rounds = R0; rounds >= 2; rounds--) for (let fr = LV.finRounds[level - 1]; fr >= 1; fr--) {
+        const trial = new Set(used), rr = rng(seed * 131 + nb * 17 + rounds * 5 + fr);
+        const bl = [];
+        for (let k = 0; k < nb; k++) { const b = buildBlock(F.blocks[k], k + 1, level, gear, rr, trial, rounds); if (b) bl.push(b); }
+        const fin = buildFinisher(level, gear, rr, trial, fr);
+        if (fin) bl.push(fin);
+        const c = bl.reduce((s, b) => s + cost(b.items), 0) + 30 * (bl.length - 1);
+        const wk = bl.filter((b) => b !== fin).reduce((s, b) => s + cost(b.items.filter((it) => it.work || it.act)), 0);
+        if (!wk) continue;
+        const ratio = (budget - (c - wk)) / wk;
+        const fits = ratio >= 0.85 && ratio <= 1.25;
+        /* score : d'abord tenir dans le temps, puis plus de blocs, plus de tours, un finisher plus long */
+        const score = fits ? 1000 - Math.abs(Math.log(ratio)) + nb * 30 + rounds * 10 + fr * 3
+          : ratio < 0.85 ? -5000 + ratio * 100 /* trop long : à éviter */ : -Math.log(ratio) * 100 + nb * 30 + rounds * 10 + fr * 3;
+        if (!best || score > best.score) best = {bl, trial, score};
+      }
+    }
+    const blocks = best.bl;
+    best.trial.forEach((x) => used.add(x));
+    budget -= blocks.reduce((s, b) => s + cost(b.items), 0) + 30 * (blocks.length - 1);
+
+    /* pause entre les blocs */
+    blocks.forEach((b, i) => { if (i > 0) b.items.unshift(item(EXBY.repos, 30, 1, b.items[0].rounds, b.lbl + ' · pause, bois un peu', {rest: true, pause: true})); });
+
+    /* ajuste la durée d'effort pour remplir le temps (entre -20 % et +40 %) */
+    const work = [];
+    blocks.forEach((b) => b.items.forEach((it) => { if ((it.work || it.act) && !it.fin) work.push(it); }));
+    const wsum = cost(work);
+    if (wsum > 0) {
+      const sc = Math.max(0.8, Math.min(1.4, (wsum + budget) / wsum));
+      work.forEach((it) => { it.dur = Math.max(15, r5(it.dur * sc)); });
+    }
+
+    /* retour au calme : étirements des zones travaillées */
+    const cItems = [];
+    let cSum = 0;
+    for (const id of F.cool) {
+      const ex = EXBY[id]; if (!ex) continue;
+      const d = ex.bi ? 30 : 40;
+      if (cSum + d * mult(ex) > Ct + 20) break;
+      cItems.push(item(ex, d, 1, 1, 'Étirements')); cSum += d * mult(ex);
+    }
+    const relax = item(EXBY.savasana, Rt, 1, 1, 'Relaxation');
+    const phases = [{id: 'chauf', n: 'Échauffement ciblé', lbl: 'Échauffement', items: wItems}]
+      .concat(blocks.map((b) => ({id: b.id, n: b.n, lbl: b.lbl, items: b.items})))
+      .concat([{id: 'fin', n: 'Retour au calme', lbl: 'Étirements', items: cItems}, {id: 'relax', n: 'Relaxation', lbl: 'Relaxation', items: [relax]}]);
+
+    /* tombe pile sur la durée choisie : la relaxation absorbe l'écart, puis les étirements, puis l'effort */
+    let sum = phases.reduce((s, p) => s + itemsTotal(p.items), 0);
+    let diff = total - sum;
+    relax.dur += diff;
+    let g = 0;
+    while (relax.dur > 240 && g++ < 200) { const it = cItems[g % cItems.length]; if (!it) break; it.dur += 5; relax.dur -= 5 * mult(it.ex); }
+    g = 0;
+    while (relax.dur < 60 && work.length && g++ < 400) { const it = work[g % work.length]; if (it.dur > 20) { it.dur -= 5; relax.dur += 5 * mult(it.ex); } }
+    g = 0;
+    while (relax.dur < 60 && cItems.length && g++ < 200) { const it = cItems[g % cItems.length]; if (it.dur > 20) { it.dur -= 5; relax.dur += 5 * mult(it.ex); } }
+    sum = phases.reduce((s, p) => s + itemsTotal(p.items), 0);
+    return {T, level, mix: 'so', total, phases, final: sum, sport: true, fz};
+  }
+
+  const _cs = composeSession;
+  composeSession = function (T, level, mix, gear, seed) {
+    if (S.tab === 'sport') return composeSport(T, level, gear, seed, S.fz || 'full');
+    return _cs.apply(this, arguments);
+  };
+
+  /* segments du lecteur : l'étiquette de chaque ligne (tour d'activation, finisher…) */
+  const _toSeg = toSegments;
+  toSegments = function (sess) {
+    if (!sess || !sess.sport) return _toSeg.apply(this, arguments);
+    const flatS = {phases: []};
+    sess.phases.forEach((ph) => ph.items.forEach((it) => flatS.phases.push({id: ph.id, n: ph.n, lbl: it.lbl || ph.lbl, items: [it]})));
+    return _toSeg.call(this, flatS);
+  };
+
+  /* ================= INTERFACE de l'onglet Sport ================= */
+  const LV_NOTE = [
+    'Débutant : variantes simples (paliers 1-2), 2 tours, 30 s d’effort, 45 s de récupération.',
+    'Intermédiaire : variantes plus techniques (paliers 2-3), 3 tours, 40 s d’effort, 30 s de récupération.',
+    'Avancé : variantes complexes, sautées ou sur une jambe (paliers 3-5), 3 à 4 tours, 45 s d’effort, 20 s de récupération.'
+  ];
+  function focusHTML() {
+    const b = Object.keys(FOCUS).map((k) => '<button data-fz="' + k + '" aria-pressed="false">' + FOCUS[k].n + '</button>').join('');
+    return '<div id="fz-w"><p class="lbl">Zone travaillée</p><div class="seg" id="c-fz">' + b + '</div></div>';
+  }
+  const _rt = renderTab;
+  renderTab = function () {
+    const r = _rt.apply(this, arguments);
+    if (S.tab === 'sport') {
+      const card = document.querySelector('#pane section.card');
+      if (card) {
+        const p = card.querySelector('p');
+        if (p) p.textContent = 'Échauffement ciblé, puis des blocs en circuit : le premier tour sert d’activation (version plus simple, sans charge ni saut), les suivants à fond. Finisher cardio, étirements des muscles travaillés, relaxation.';
+        const lv = document.getElementById('c-lv');
+        if (lv && lv.parentNode && !document.getElementById('fz-w')) {
+          lv.parentNode.insertAdjacentHTML('afterend', focusHTML());
+          lv.parentNode.insertAdjacentHTML('beforeend', '<p class="note" id="lv-note" style="margin:6px 0 0"></p>');
+        }
+      }
+      syncControls();
+    }
+    return r;
+  };
+  const _sync = syncControls;
+  syncControls = function () {
+    _sync.apply(this, arguments);
+    document.querySelectorAll('[data-fz]').forEach((b) => { const on = b.dataset.fz === S.fz; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const n = document.getElementById('lv-note'); if (n) n.textContent = LV_NOTE[S.level - 1];
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button[data-fz]');
+    if (!b) return;
+    S.fz = b.dataset.fz; save(); refresh();
+  });
+  const _dm = defaultMeta;
+  defaultMeta = function () { return S.tab === 'sport' ? {k: 'Sport', n: (FOCUS[S.fz] || FOCUS.full).n} : _dm(); };
+
+  window.SPORT = {FAM, FOCUS, composeSport};
+  if (S.tab === 'sport') renderTab();
+})();
+</script>
+<style>
+/* Silhouettes, 4e version : côté droit / côté gauche en couleur, pieds, mains, bassin et regard */
+:root{--sd-r:#E4572B;--sd-l:#2F6FE4;--sd-b:#2A2D45}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sd-r:#FF8A5C;--sd-l:#6F9BFF;--sd-b:#D9DBEA}}
+:root[data-theme="dark"]{--sd-r:#FF8A5C;--sd-l:#6F9BFF;--sd-b:#D9DBEA}
+svg.mo4 .sr{stroke:var(--sd-r)} svg.mo4 .sl{stroke:var(--sd-l)}
+svg.mo4 circle.sr{fill:var(--sd-r);stroke:none} svg.mo4 circle.sl{fill:var(--sd-l);stroke:none}
+svg.mo4 .far{opacity:.8}
+svg.mo4 .bod{stroke:var(--sd-b)} svg.mo4 circle.bod{fill:var(--sd-b);stroke:none}
+svg.mo4 .eye{fill:var(--surf,#fff);stroke:none}
+svg.mo4 .gh{stroke:var(--sd-b);opacity:.10}
+svg.mo4 .halo{stroke:var(--sd-b);opacity:.55}
+.sdleg{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mut);margin-top:6px}
+.sdleg i{display:inline-block;width:14px;height:5px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.sdleg i.r{background:var(--sd-r)} .sdleg i.l{background:var(--sd-l)}
+</style>
+<script>
+/* ===== Silhouettes, 4e version (décembre 2026) =====
+   Vue de profil : le côté proche et le côté éloigné ont chacun leur couleur
+   (droite = orange, gauche = bleu). Le côté proche est dessiné devant le tronc, l’autre derrière.
+   Le sens du regard (ex.face = 1 vers la droite, -1 vers la gauche) est déduit des genoux
+   et de la tête ; il oriente les pieds (talon → orteils), le regard et le fessier.
+   Vue de face (ex.view = 'face') : chaque membre prend la couleur de son côté réel
+   (la droite du pratiquant est à gauche de l’écran). Côté gauche d’un exercice : figure en miroir. */
+(function () {
+  const f1 = (v) => v.toFixed(1);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const len = (v) => Math.hypot(v[0], v[1]) || 1;
+  const nrm = (v) => { const l = len(v); return [v[0] / l, v[1] / l]; };
+  /* le devant, pour un segment orienté « vers le bas du corps » (bassin → pied, cou → bassin…) */
+  const front = (v, c) => { const n = nrm(v); return [c * n[1], -c * n[0]]; };
+
+  function isFrontal(P) {
+    const tx = Math.abs(P[1][0] - P[2][0]), ty = P[2][1] - P[1][1];
+    if (ty < 14 || tx > 4) return false;
+    const fl = P[8][0] - P[2][0], fr = P[10][0] - P[2][0];
+    const al = P[4][0] - P[1][0], ar = P[6][0] - P[1][0];
+    const legSym = Math.abs(fl + fr) < 4 && Math.abs(fl - fr) > 7;
+    const armSym = Math.abs(al + ar) < 5 && Math.abs(al - ar) > 12;
+    return legSym || armSym;
+  }
+  function viewOf(ex) {
+    if (ex.view) return ex.view;
+    const K = ex._tl.K;
+    const n = K.filter(isFrontal).length;
+    return n * 2 >= K.length ? 'face' : 'profil';
+  }
+  /* sens du regard : les genoux pointent vers l’avant, la tête est devant le cou */
+  function faceOf(ex) {
+    if (ex.face) return ex.face;
+    const K = ex._tl.K;
+    let s = 0;
+    K.forEach((P) => {
+      [[7, 8], [9, 10]].forEach(([k, a]) => {
+        const v = sub(P[a], P[2]); if (len(v) < 8) return;
+        const fw = front(v, 1), kv = sub(P[k], P[2]);
+        const d = kv[0] * fw[0] + kv[1] * fw[1];
+        if (Math.abs(d) > 0.8) s += d;
+      });
+    });
+    if (Math.abs(s) >= 8) return s > 0 ? 1 : -1;
+    let g = 0; /* tronc incliné, mains au sol nettement sous les épaules : on est face au sol */
+    K.forEach((P) => { const tv = sub(P[2], P[1]); if (Math.abs(tv[1]) > Math.abs(tv[0]) * 1.2) return; const hy = Math.max(P[4][1], P[6][1]); if (hy < 86 || hy - P[1][1] < 8) return; g += front(tv, 1)[1] > 0 ? 1 : -1; });
+    if (g) return g > 0 ? 1 : -1;
+    let u = 0; /* allongé à plat : une jambe ou un bras levé haut, on est sur le dos */
+    K.forEach((P) => { if (P[1][1] < 80 || P[2][1] < 80) return; const up = [8, 10, 4, 6].some((i) => P[i][1] < 66); if (up) u += front(sub(P[2], P[1]), 1)[1] < 0 ? 1 : -1; });
+    if (u) return u > 0 ? 1 : -1;
+    if (Math.abs(s) >= 2) return s > 0 ? 1 : -1;
+    let h = 0;
+    K.forEach((P) => { const fw = front(sub(P[2], P[1]), 1), hv = sub(P[0], P[1]); h += hv[0] * fw[0] + hv[1] * fw[1]; });
+    if (Math.abs(h) >= 1) return h > 0 ? 1 : -1;
+    let e = 0; /* les coudes pointent vers l’arrière */
+    K.forEach((P) => { [[3, 4], [5, 6]].forEach(([k, a]) => { const v = sub(P[a], P[1]); if (len(v) < 8) return; const fw = front(v, 1), kv = sub(P[k], P[1]); e -= kv[0] * fw[0] + kv[1] * fw[1]; }); });
+    return e < -2 ? -1 : 1;
+  }
+  function focusOf(K) {
+    let best = 4, bv = -1;
+    [0, 4, 6, 8, 10, 3, 5, 7, 9].forEach((i) => {
+      let tot = 0;
+      for (let k = 1; k < K.length; k++) tot += Math.hypot(K[k][i][0] - K[k - 1][i][0], K[k][i][1] - K[k - 1][i][1]);
+      if (tot > bv + 6) { bv = tot; best = i; }
+    });
+    return best;
+  }
+  function ghost(P) {
+    const q = (i) => f1(P[i][0]) + ',' + f1(P[i][1]);
+    return '<polyline class="gh" stroke-width="3" points="' + q(1) + ' ' + q(11) + ' ' + q(2) + '"/><polyline class="gh" stroke-width="3" points="' + q(1) + ' ' + q(3) + ' ' + q(4) + '"/><polyline class="gh" stroke-width="3" points="' + q(1) + ' ' + q(5) + ' ' + q(6) + '"/><polyline class="gh" stroke-width="3" points="' + q(2) + ' ' + q(7) + ' ' + q(8) + '"/><polyline class="gh" stroke-width="3" points="' + q(2) + ' ' + q(9) + ' ' + q(10) + '"/>';
+  }
+  /* couleurs des 4 membres [bras proche, bras éloigné, jambe proche, jambe éloignée] */
+  function sidesOf(ex, mir) {
+    const K0 = ex._tl.K[0];
+    let s;
+    if (ex._view === 'face') {
+      /* vue de face : la droite du pratiquant est à gauche de l’écran quand il est debout ; on suit la rotation du tronc */
+      let da = 0, dl = 0;
+      ex._tl.K.forEach((P) => { const t = nrm(sub(P[1], P[2])), rd = [t[1], -t[0]]; const pr = (i, o) => (P[i][0] - P[o][0]) * rd[0] + (P[i][1] - P[o][1]) * rd[1]; da += pr(4, 1) - pr(6, 1); dl += pr(8, 2) - pr(10, 2); });
+      let a1 = da >= 0 ? 'sr' : 'sl', l1 = dl >= 0 ? 'sr' : 'sl';
+      const o = (x) => (x === 'sr' ? 'sl' : 'sr');
+      if (ex.bi) {
+        /* exercice d’un côté puis de l’autre : la jambe qui travaille (genou plié, ou du côté où penche le buste) est la droite,
+           la figure se lit alors comme vue de dos ; le côté gauche est affiché en miroir */
+        const P = ex._tl.K[ex._tl.K.length - 1], t = nrm(sub(P[1], P[2])), rd = [t[1], -t[0]];
+        const sd = (i, o2) => Math.sign((P[i][0] - P[o2][0]) * rd[0] + (P[i][1] - P[o2][1]) * rd[1]);
+        const dev = (h, k, an) => { const v = nrm(sub(P[an], P[h])), w = sub(P[k], P[h]); return Math.abs(w[0] * v[1] - w[1] * v[0]); };
+        const hs = sd(0, 2);
+        const sc = (k, an) => dev(2, k, an) + (hs && sd(an, 2) === hs ? 4 : 0);
+        const act1 = sc(7, 8) >= sc(9, 10), aside = act1 ? sd(8, 2) : sd(10, 2);
+        l1 = act1 ? 'sr' : 'sl';
+        const s4 = sd(4, 1), s6 = sd(6, 1);
+        a1 = s4 && s4 !== s6 ? (s4 === aside ? 'sr' : 'sl') : l1;
+      }
+      s = [a1, o(a1), l1, o(l1)];
+    }
+    else { const n = ex._face > 0 ? 'sr' : 'sl', fa = n === 'sr' ? 'sl' : 'sr'; s = [n, fa, n, fa]; }
+    if (mir) s = s.map((x) => (x === 'sr' ? 'sl' : 'sr'));
+    return s;
+  }
+  const LN = (cls, w) => '<line class="' + cls + '" stroke-width="' + w + '" x1="0" y1="0" x2="0" y2="0"/>';
+  const CI = (cls, r) => '<circle class="' + cls + '" r="' + r + '" cx="0" cy="0"/>';
+  function limbSet(arm, leg, far) {
+    const fa = far ? ' far' : '';
+    return LN(leg + fa + ' j1', 8.2) + LN(leg + fa + ' j2', 6) + LN(leg + fa + ' j3', 4.6) +
+      LN(arm + fa + ' b1', 6.4) + LN(arm + fa + ' b2', 5) + CI(arm + fa + ' b3', 3);
+  }
+  /* corrections à la main quand la géométrie ne suffit pas */
+  const VIEW = {vira1: 'profil', vira3: 'profil', parsvotta: 'profil', nataraja: 'profil', anjan: 'profil', quad: 'profil', pigeon: 'profil', lateral: 'face', gl_genou: 'face', gl_lat: 'face', gl_rot: 'face', gl_jambe: 'face', vasistha: 'face', kasyapa: 'face', anantasana: 'face', mc_lateral_corebar: 'face', mac_bras_couche: 'face', mac_hanche_couche: 'face'};
+  const FACE = {rowing: -1, ti_row1: -1, krounca: 1, akarna: 1, ekapadasirsa: 1, yogadanda: 1, skanda: 1, hala: 1, matsyasana: 1, bhairava: 1, yoganidra: 1, supta_trivikrama: 1, mc_ext_jambes: -1, mc_planche_corebar: -1, am_quadriceps: -1, am_pec: -1, ti_ytw: -1, ti_nage: -1, ti_inv: 1, ab_vups: 1, hamsa: -1, dvipada_kound: -1, eka_kound: -1, tittibha: -1, bhujapida: -1, astavakra: -1, mayura: -1, burpee: -1, vira3: -1, mo_mol: 1, mo_saut: 1};
+  Object.keys(VIEW).forEach((k) => { if (EXBY[k] && !EXBY[k].view) EXBY[k].view = VIEW[k]; });
+  Object.keys(FACE).forEach((k) => { if (EXBY[k] && !EXBY[k].face) EXBY[k].face = FACE[k]; });
+  function prep(ex) {
+    if (!ex._tl) moBuild(ex);
+    if (!ex._view) {
+      ex._view = viewOf(ex); ex._face = faceOf(ex);
+      /* profil, des deux côtés, pieds au sol : la jambe avant est celle du côté travaillé (le côté proche) */
+      if (ex.bi && ex._view === 'profil') {
+        const P = ex._tl.K[ex._tl.K.length - 1];
+        if (P[8][1] > 86 && P[10][1] > 86 && Math.abs(P[8][0] - P[10][0]) > 10) ex._swapL = (P[10][0] - P[8][0]) * ex._face > 0;
+      }
+    }
+  }
+  moSVG = function (ex, mir) {
+    prep(ex);
+    const K = ex._tl.K, P = MO_REDUCED ? K[K.length - 1] : moPose(ex, 0);
+    const xs = (ex.x || []).map((l) => '<polyline points="' + l + '" stroke="currentColor" stroke-width="3" opacity=".4"/>').join('');
+    const gh = K.length > 1 ? ghost(K[0]) + ghost(K[K.length - 1]) : '';
+    const s = sidesOf(ex, !!mir);
+    const svg = '<svg class="mo mo4' + (ex._view === 'face' ? ' face' : '') + '" data-id="' + ex.id + '" data-f="' + focusOf(K) + '"' + (mir ? ' data-mir="1"' : '') +
+      ' viewBox="0 0 120 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g' + (mir ? ' transform="matrix(-1 0 0 1 120 0)"' : '') + '>' +
+      '<ellipse class="sh" cx="60" cy="95" rx="34" ry="2.6"/><line class="gr" x1="6" y1="94" x2="114" y2="94" stroke-width="1.6"/>' + xs + gh +
+      '<g class="g-far">' + limbSet(s[1], s[3], ex._view !== 'face') + '</g>' +
+      '<polyline class="bod tor" stroke-width="12" points="0,0 0,0 0,0"/>' + CI('bod glu', 5.6) + LN('bod nk', 4.2) +
+      '<g class="g-near">' + limbSet(s[0], s[2], false) + '</g>' +
+      CI('bod hd', 6.8) + CI('eye', 1.25) + '<circle class="halo" r="5"/></g></svg>';
+    return svg;
+  };
+  function setL(el, a, b) { el.setAttribute('x1', f1(a[0])); el.setAttribute('y1', f1(a[1])); el.setAttribute('x2', f1(b[0])); el.setAttribute('y2', f1(b[1])); }
+  function setC(el, a) { el.setAttribute('cx', f1(a[0])); el.setAttribute('cy', f1(a[1])); }
+  /* pied : talon légèrement derrière la cheville, orteils vers l’avant, perpendiculaire au tibia */
+  function foot(knee, ank, c, face) {
+    if (face) { const o = ank[0] < 60 ? -1 : 1; return [[ank[0] - o * 0.6, ank[1]], [ank[0] + o * 2.6, Math.min(94, ank[1] + 1.2)]]; }
+    const sh = sub(ank, knee), fw = front(sh, c), sn = nrm(sh);
+    let toe = [ank[0] + fw[0] * 6 + sn[0] * 0.8, ank[1] + fw[1] * 6 + sn[1] * 0.8];
+    const heel = [ank[0] - fw[0] * 1.6, ank[1] - fw[1] * 1.6];
+    if (toe[1] > 95) {
+      if (Math.abs(sn[1]) < 0.4) { /* tibia au sol (à genoux) : le pied le prolonge, à plat */
+        const d = Math.sign(sn[0]) || -c;
+        return [ank, [ank[0] + d * 6, Math.min(94, ank[1] + 0.5)]];
+      }
+      /* jambe arrière : talon levé, orteils posés vers l’avant */
+      return [ank, [ank[0] + c * 5.5, Math.max(ank[1], 93.5)]];
+    }
+    return [heel, toe];
+  }
+  moApply = function (svg, P) {
+    let r = svg._r4;
+    if (!r) {
+      const ex = EXBY[svg.dataset.id] || {};
+      const q = (sel) => svg.querySelector(sel);
+      const grab = (g) => ({j1: q(g + ' .j1'), j2: q(g + ' .j2'), j3: q(g + ' .j3'), b1: q(g + ' .b1'), b2: q(g + ' .b2'), b3: q(g + ' .b3')});
+      r = svg._r4 = {far: grab('.g-far'), near: grab('.g-near'), tor: q('.tor'), glu: q('.glu'), nk: q('.nk'), hd: q('.hd'), eye: q('.eye'), halo: q('.halo'), sh: q('.sh'), f: +svg.dataset.f, c: ex._face || 1, face: ex._view === 'face', sw: !!ex._swapL};
+    }
+    if (!r.tor) return;
+    const c = r.c, face = r.face;
+    const put = (g, sh, el, ha, kn, an) => {
+      setL(g.b1, P[1], P[el]); setL(g.b2, P[el], P[ha]); setC(g.b3, P[ha]);
+      setL(g.j1, P[2], P[kn]); setL(g.j2, P[kn], P[an]);
+      const ft = foot(P[kn], P[an], c, face); setL(g.j3, ft[0], ft[1]);
+    };
+    if (r.sw) { put(r.near, 0, 3, 4, 9, 10); put(r.far, 0, 5, 6, 7, 8); }
+    else { put(r.near, 0, 3, 4, 7, 8); put(r.far, 0, 5, 6, 9, 10); }
+    r.tor.setAttribute('points', f1(P[1][0]) + ',' + f1(P[1][1]) + ' ' + f1(P[11][0]) + ',' + f1(P[11][1]) + ' ' + f1(P[2][0]) + ',' + f1(P[2][1]));
+    /* bassin : le fessier dépasse vers l’arrière, ce qui montre l’orientation du bassin */
+    const tv = sub(P[2], P[1]);
+    if (face) { setC(r.glu, [P[2][0], P[2][1] - 1]); r.glu.setAttribute('r', '5.2'); }
+    else { const fw = front(tv, c); setC(r.glu, [P[2][0] - fw[0] * 2.4, P[2][1] - fw[1] * 2.4]); }
+    setL(r.nk, P[1], P[0]);
+    setC(r.hd, P[0]);
+    if (face) r.eye.setAttribute('r', '0');
+    else { const hv = sub(P[1], P[0]), fw = front(hv, c), up = nrm(hv); setC(r.eye, [P[0][0] + fw[0] * 3.6 - up[0] * 1.2, P[0][1] + fw[1] * 3.6 - up[1] * 1.2]); }
+    const fi = r.f; r.halo.setAttribute('cx', f1(P[fi][0])); r.halo.setAttribute('cy', f1(P[fi][1]));
+    if (r.sh) { const lo = Math.max(P[8][1], P[10][1], P[4][1], P[6][1]); r.sh.setAttribute('cx', f1((P[2][0] + P[0][0]) / 2)); r.sh.setAttribute('cy', f1(Math.min(95, lo + 3))); }
+  };
+  /* première image tout de suite (sans attendre l’animation) */
+  const _poseSVG = poseSVG;
+  function primed(html) {
+    const d = document.createElement('div'); d.innerHTML = html;
+    const svg = d.querySelector('svg.mo4');
+    if (!svg) return html;
+    const ex = EXBY[svg.dataset.id];
+    if (ex) moApply(svg, MO_REDUCED ? ex._tl.K[ex._tl.K.length - 1] : moPose(ex, 0));
+    return d.innerHTML;
+  }
+  poseSVG = function (ex, mir) { return ex.mo ? primed(moSVG(ex, mir)) : _poseSVG(ex); };
+  window.moSide = {viewOf, faceOf, isFrontal};
+
+  /* lecteur : côté gauche en miroir, légende des couleurs */
+  const _show = showSeg;
+  showSeg = function () {
+    _show.apply(this, arguments);
+    try {
+      const g = P.segs[P.i], nx = P.segs[P.i + 1];
+      const swap = (sel, seg) => {
+        const box = document.querySelector(sel); if (!box || !seg || !seg.ex.mo) return;
+        const old = box.querySelector('svg.mo'); if (!old) return;
+        const d = document.createElement('div'); d.innerHTML = poseSVG(seg.ex, seg.side === 'Côté gauche');
+        old.replaceWith(d.firstChild);
+      };
+      swap('#layer .fig', g); swap('#layer .nx-f', nx);
+      const fig = document.querySelector('#layer .fig');
+      if (fig && g.ex.mo && g.ex.t !== 'p' && !fig.querySelector('.sdleg')) {
+        const l = document.createElement('div'); l.className = 'sdleg';
+        l.innerHTML = '<span><i class="r"></i>droite</span><span><i class="l"></i>gauche</span>';
+        fig.appendChild(l);
+      }
+    } catch (e) { /* ignoré */ }
+  };
+
+  /* redessine les silhouettes déjà présentes */
+  document.querySelectorAll('svg.mo').forEach((s) => { const ex = EXBY[s.dataset.id]; if (ex && ex.mo) { const d = document.createElement('div'); d.innerHTML = poseSVG(ex); s.replaceWith(d.firstChild); } });
+})();
+</script>
+<script>
+/* ===== Yoga : enchaînements par côté (décembre 2026) =====
+   Plusieurs postures à deux côtés de la même famille (debout, à genoux, assis…) qui se suivent
+   sont faites en série : toutes côté droit, retour au centre (et chien tête en bas pour les postures
+   debout en fente ou jambes écartées), puis la même série côté gauche, dans le même ordre. */
+(function () {
+  const fam = (ex) => (typeof window.famOf === 'function' ? window.famOf(ex) : null);
+  /* postures debout où l’on recule ou écarte les jambes : on repasse par le chien entre les côtés */
+  const WIDE = 'vira1 vira2 vira3 trikona parsva parivtri parsvotta ardha anjan samakona'.split(' ');
+  /* retour au centre selon la position */
+  function centreOf(f, run) {
+    const wide = run.some((it) => WIDE.indexOf(it.ex.id) >= 0);
+    if (f === 'stand') return wide ? [['tada', 8, 'Reviens au centre, pieds joints. Respire.'], ['chien', 14, 'Pose les mains au sol et recule en chien tête en bas. Respire profondément, puis avance le pied gauche entre les mains pour changer de côté.']] : [['tada', 8, 'Reviens au centre, pieds joints, respire, puis change de côté.']];
+    if (f === 'kneel' || f === 'quad' || f === 'plank') return [['chien', 14, 'Passe par le chien tête en bas. Respire profondément, puis change de côté.']];
+    if (f === 'sit') return EXBY.danda ? [['danda', 8, 'Reviens au centre, assis jambes tendues. Respire, puis change de côté.']] : [];
+    if (f === 'prone') return EXBY.balasana ? [['balasana', 10, 'Repose-toi en posture de l’enfant, puis change de côté.']] : [];
+    if (f === 'supine') return [['savasana', 8, 'Reviens au centre, allongé sur le dos. Respire, puis change de côté.']];
+    return [];
+  }
+  const groupable = (it) => it && it.ex && it.ex.bi && !it.pat && !it.rest && fam(it.ex);
+
+  /* 1. dans la liste, les postures à deux côtés d’une même position se suivent */
+  const _bp = buildPhase;
+  buildPhase = function (ph, target, level, mix) {
+    const items = _bp.apply(this, arguments);
+    if (!items || items.length < 3 || (ph.id !== 'main' && ph.id !== 'chauf')) return items;
+    const out = [];
+    let i = 0;
+    while (i < items.length) {
+      const f = fam(items[i].ex), r = items[i].round;
+      let j = i;
+      while (j < items.length && fam(items[j].ex) === f && items[j].round === r && f) j++;
+      if (j === i) j = i + 1;
+      const blk = items.slice(i, j);
+      const one = blk.filter((it) => !it.ex.bi), two = blk.filter((it) => it.ex.bi);
+      if (/^surya/.test((blk[0].ex.id || ''))) out.push.apply(out, blk);
+      else out.push.apply(out, one.concat(two));
+      i = j;
+    }
+    return out;
+  };
+
+  /* 2. segments du lecteur */
+  const _toSeg = toSegments;
+  function runsOf(items) {
+    const runs = [];
+    let i = 0;
+    while (i < items.length) {
+      const it = items[i];
+      if (groupable(it)) {
+        let j = i + 1;
+        while (j < items.length && groupable(items[j]) && fam(items[j].ex) === fam(it.ex) && items[j].round === it.round) j++;
+        if (j - i >= 2) { runs.push({run: items.slice(i, j)}); i = j; continue; }
+      }
+      runs.push({one: it}); i++;
+    }
+    return runs;
+  }
+  toSegments = function (sess) {
+    if (!sess || sess.sport) return _toSeg.apply(this, arguments);
+    const segs = [];
+    sess.phases.forEach((ph) => {
+      runsOf(ph.items).forEach((r) => {
+        if (r.one) {
+          _toSeg.call(this, {phases: [{...ph, items: [r.one]}]}).forEach((g) => { g.src = r.one; segs.push(g); });
+          return;
+        }
+        const run = r.run, f = fam(run[0].ex);
+        let ctr = centreOf(f, run).filter((c) => EXBY[c[0]]);
+        /* le temps des transitions est pris sur les postures, sans descendre sous 15 s par côté */
+        const n2 = 2 * run.length, avail = Math.max(0, Math.min.apply(null, run.map((it) => it.dur)) - 15) * n2;
+        let B = ctr.reduce((a, c) => a + c[1], 0);
+        if (avail < B) { if (avail >= 16 && ctr.length > 1) B = avail; else if (avail >= 6) { ctr = ctr.slice(0, 1); B = Math.min(avail, ctr[0][1]); } else { ctr = []; B = 0; } }
+        const cut = Math.ceil(B / n2), ctrDur = cut * n2, B0 = ctr.reduce((a, c) => a + c[1], 0);
+        const base = (it) => ({ex: it.ex, phase: ph.id, label: ph.lbl, round: it.round, rounds: it.rounds, src: it, grp: run.length});
+        run.forEach((it, k) => segs.push({...base(it), dur: it.dur - cut, side: 'Côté droit', gi: k}));
+        let left = ctrDur;
+        ctr.forEach((c, k) => {
+          const d = k === ctr.length - 1 ? left : Math.round(ctrDur * c[1] / B0);
+          left -= d;
+          segs.push({ex: EXBY[c[0]], dur: d, phase: ph.id, label: 'Transition', round: run[0].round, rounds: run[0].rounds, bridge: true, bfrom: run[0].ex.id, say: c[2], centre: true});
+        });
+        run.forEach((it, k) => segs.push({...base(it), dur: it.dur - cut, side: 'Côté gauche', gi: k}));
+      });
+    });
+    return segs;
+  };
+
+  /* 3. voix : la série est annoncée, et chaque posture côté gauche est nommée (elle ne suit plus son côté droit) */
+  const _segText = segText;
+  segText = function (g) {
+    if (g.bridge && g.say) return g.say;
+    if (g.grp && g.side === 'Côté gauche') {
+      const t = _segText({...g, side: 'Côté gauche'});
+      return (g.gi === 0 ? 'Même série, côté gauche. ' : '') + (g.ex.ft ? t.replace(/(\. )/, '. Inverse la position des pieds. ') : t);
+    }
+    if (g.grp && g.side === 'Côté droit' && g.gi === 0) return 'Série de ' + g.grp + ' postures côté droit, puis on change de côté. ' + _segText(g);
+    return _segText(g);
+  };
+
+  /* 4. liste de la séance : « Démarrer ici » pointe sur le bon segment, la série est signalée */
+  const _ro = renderOut;
+  renderOut = function () {
+    _ro.apply(this, arguments);
+    try {
+      if (!session || session.sport || !Array.isArray(flat)) return;
+      const segs = toSegments(session);
+      flat.forEach((f, i) => {
+        const k = segs.findIndex((g) => g.src === f.it);
+        if (k >= 0) f.seg = k;
+        const g = segs[k], b = document.querySelector('#out [data-ex="' + i + '"] .tag');
+        if (g && g.grp && b && !b.dataset.grp) { b.dataset.grp = 1; b.textContent = b.textContent.replace(/ · via [^·]+/, '') + (g.gi === 0 ? ' · série côté droit puis gauche' : ' · même série'); }
+      });
+    } catch (e) { /* ignoré */ }
+  };
+  /* le titre de la transition « retour au centre » */
+  const _ss = showSeg;
+  showSeg = function () {
+    _ss.apply(this, arguments);
+    try {
+      const g = P.segs[P.i], h2 = document.querySelector('.pl-mid h2');
+      if (g && g.centre && h2) h2.textContent = g.ex.id === 'chien' ? 'Transition : chien tête en bas' : 'Retour au centre : ' + g.ex.n.toLowerCase();
+    } catch (e) { /* ignoré */ }
+  };
+})();
+</script>
+<script>
+/* ===== Musique sport (décembre 2026) =====
+   7 morceaux rythmés composés par l’appli (synthèse sonore, aucun fichier, aucun droit d’auteur).
+   Comme les autres sons, chaque morceau est calculé en une boucle de 120 s qui continue écran verrouillé.
+   Les tempos tombent sur un nombre entier de mesures en 120 s : la boucle reste en rythme. */
+(function () {
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  let SHAPE = null;
+  function shaper(ac, amt) {
+    if (!SHAPE) { const n = 1024; SHAPE = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; SHAPE[i] = Math.tanh(x * amt); } }
+    const w = ac.createWaveShaper(); w.curve = SHAPE; return w;
+  }
+  function env(g, t, peak, att, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + dec); }
+  function noiseHit(ac, out, t, type, f, q, peak, dec) {
+    const s = ac.createBufferSource(), fl = filt(ac, type, f, q), g = ac.createGain();
+    s.buffer = noiseBuf(ac, 'white'); env(g, t, peak, 0.002, dec);
+    s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random() * 3, dec + 0.05);
+  }
+  /* ---- batterie : chaque son est calculé une seule fois en petit échantillon, puis rejoué (bien plus léger) ---- */
+  const SMP = {};
+  function bq(type, f, q, sr) { /* filtre biquad (formules RBJ) */
+    const w = 2 * Math.PI * f / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * (q || 0.707));
+    let b0, b1, b2; const a0 = 1 + al, a1 = -2 * cs, a2 = 1 - al;
+    if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = (1 + cs) / 2; } else { b0 = al; b1 = 0; b2 = -al; }
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    return (x) => { const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+  }
+  function sample(ac, key, dur, fn) {
+    const sr = ac.sampleRate, k = key + '@' + sr;
+    if (SMP[k]) return SMP[k];
+    const n = Math.floor(sr * dur), buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    fn(d, sr, n);
+    return (SMP[k] = buf);
+  }
+  const noiseLayer = (d, sr, n, type, f, q, peak, dec, delays) => {
+    const flt = bq(type, f, q, sr);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr; let e = 0;
+      (delays || [[0, peak, dec]]).forEach((x) => { if (t >= x[0]) e += x[1] * Math.exp(-(t - x[0]) / (x[2] / 5)); });
+      d[i] += flt(Math.random() * 2 - 1) * e;
+    }
+  };
+  const S_ = {
+    kick: (ac, low) => sample(ac, 'kick' + (low ? 'L' : ''), 0.4, (d, sr, n) => { let ph = 0; const f0 = low ? 120 : 165, f1 = low ? 40 : 48; for (let i = 0; i < n; i++) { const t = i / sr, f = f1 + (f0 - f1) * Math.exp(-t / 0.035); ph += 2 * Math.PI * f / sr; d[i] = Math.sin(ph) * Math.exp(-t / 0.075) * Math.min(1, t * 400); } }),
+    snare: (ac) => sample(ac, 'snare', 0.25, (d, sr, n) => { noiseLayer(d, sr, n, 'bp', 1900, 0.7, 1.4, 0.17); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr; ph += 2 * Math.PI * (150 + 50 * Math.exp(-t / 0.03)) / sr; d[i] += 0.35 * Math.sin(ph) * Math.exp(-t / 0.02); } }),
+    clap: (ac) => sample(ac, 'clap', 0.25, (d, sr, n) => noiseLayer(d, sr, n, 'bp', 1300, 1.1, 0, 0, [[0, 1, 0.012], [0.011, 1, 0.012], [0.022, 1.6, 0.16]])),
+    hat: (ac, open) => sample(ac, open ? 'hatO' : 'hat', open ? 0.25 : 0.06, (d, sr, n) => noiseLayer(d, sr, n, 'hp', 5200, 0.7, 0.6, open ? 0.2 : 0.035)),
+    shaker: (ac) => sample(ac, 'shk', 0.07, (d, sr, n) => noiseLayer(d, sr, n, 'bp', 4500, 1.4, 0.6, 0.05)),
+    tom: (ac, f) => sample(ac, 'tom' + f, 0.5, (d, sr, n) => { let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr; ph += 2 * Math.PI * f * (0.62 + 0.38 * Math.exp(-t / 0.1)) / sr; d[i] = Math.sin(ph) * Math.exp(-t / 0.09) * Math.min(1, t * 300); } }),
+    crash: (ac) => sample(ac, 'crash', 1.5, (d, sr, n) => noiseLayer(d, sr, n, 'hp', 3500, 0.5, 0.5, 1.4))
+  };
+  function hit(ac, o, buf, t, v, wet) {
+    const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = buf; g.gain.value = v; s.connect(g); g.connect(o.out); s.start(t);
+    if (wet && o.send) { const w = ac.createGain(); w.gain.value = wet; g.connect(w); w.connect(o.send); }
+  }
+  const D = {
+    kick(ac, o, t, v, low) { hit(ac, o, S_.kick(ac, low), t, v || 1); },
+    snare(ac, o, t, v) { hit(ac, o, S_.snare(ac), t, (v || 1) * 0.6, 0.25); },
+    clap(ac, o, t, v) { hit(ac, o, S_.clap(ac), t, (v || 1) * 0.45); },
+    hat(ac, o, t, v, open) { hit(ac, o, S_.hat(ac, open), t, (v || 1) * 0.35); },
+    shaker(ac, o, t, v) { hit(ac, o, S_.shaker(ac), t, (v || 1) * 0.2); },
+    tom(ac, o, t, f, v) { hit(ac, o, S_.tom(ac, f), t, v || 0.8); },
+    crash(ac, o, t, v) { hit(ac, o, S_.crash(ac), t, (v || 1) * 0.3); }
+  };
+  /* ---- instruments : chaque note ou accord est calculé une fois (oscillateurs, filtre, enveloppe), puis rejoué ---- */
+  function lpf(f, q, sr) {
+    let b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const set = (fc) => { const w = 2 * Math.PI * Math.min(fc, sr * 0.45) / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al; b0 = (1 - cs) / 2 / a0; b1 = (1 - cs) / a0; b2 = b0; a1 = -2 * cs / a0; a2 = (1 - al) / a0; };
+    set(f);
+    const fn = (x) => { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+    fn.set = set; return fn;
+  }
+  const WAVE = {
+    sawtooth: (p) => 2 * p - 1, square: (p) => (p < 0.5 ? 0.8 : -0.8),
+    triangle: (p) => 1 - 4 * Math.abs(p - 0.5), sine: (p) => Math.sin(2 * Math.PI * p)
+  };
+  function synth(ac, o) {
+    const key = JSON.stringify(o);
+    return sample(ac, key, o.dur + 0.06, (d, sr, n) => {
+      const wv = WAVE[o.wave || 'sawtooth'], dets = o.det ? [-o.det, o.det] : [0];
+      const voices = [];
+      o.notes.forEach((m) => dets.forEach((dt) => voices.push({inc: hz(m) * Math.pow(2, dt / 1200) / sr, p: Math.random()})));
+      const h2 = o.h2 || 0, f = o.cut ? lpf(o.cut, o.q || 0.8, sr) : null, norm = 1 / Math.sqrt(voices.length);
+      const att = o.att || 0.006, L = Math.log(1e-4);
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        let x = 0;
+        for (const v of voices) { x += wv(v.p) + (h2 ? h2 * Math.sin(4 * Math.PI * v.p) : 0); v.p += v.inc; if (v.p >= 1) v.p -= 1; }
+        x *= norm;
+        if (f) { if (o.fenv && (i & 31) === 0) f.set(o.cut * (1 + (o.fenv - 1) * Math.exp(-t / 0.05))); x = f(x); }
+        if (o.dist) x = Math.tanh(x * 3) * 0.6;
+        let e;
+        if (t < att) e = Math.exp(L * (1 - t / att));
+        else if (o.gate) e = t < o.dur * 0.8 ? 1 : Math.exp(L * Math.min(1, (t - o.dur * 0.8) / (o.dur * 0.2)));
+        else e = Math.exp(L * Math.min(1, (t - att) / o.dur));
+        d[i] = x * e;
+      }
+    });
+  }
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  function bass(ac, o, t, m, d, v, cut, type) { hit(ac, o, synth(ac, {notes: [m], dur: r3(d), wave: type || 'sawtooth', cut: cut || 500, q: 3, fenv: 2.6, gate: 1}), t, (v || 0.5) * 0.9); }
+  function chord(ac, o, t, ms, d, v, opt) {
+    opt = opt || {};
+    hit(ac, o, synth(ac, {notes: ms, dur: r3(d), wave: opt.type || 'sawtooth', det: opt.det === 0 ? 0 : 6, cut: opt.cut || 1800, att: opt.att || 0.01, dist: opt.dist ? 1 : 0, gate: 1}), t, (v || 0.2) * 1.6, opt.wet);
+  }
+  function lead(ac, o, t, m, d, v, type, wet) { hit(ac, o, synth(ac, {notes: [m], dur: r3(d), wave: type || 'square', cut: 2400, q: 1.5, att: 0.01}), t, (v || 0.12), wet === undefined ? 0.35 : wet); }
+  function keys(ac, o, t, ms, d, v) { hit(ac, o, synth(ac, {notes: ms, dur: r3(d), wave: 'sine', h2: 0.18, att: 0.006}), t, (v || 0.1) * 1.6, 0.4); }
+  /* ---- séquenceur : hors ligne, toutes les mesures sont posées d’avance ; en direct, une mesure d’avance ---- */
+  function run(ac, L, fns, bpm, play) {
+    const beat = 60 / bpm, bar = beat * 4, LB = Math.round(120 / bar);
+    const o = {out: L.out, send: L.send};
+    if (ac.length) {
+      /* calcul hors ligne par tranches : les notes d’une tranche ne sont créées qu’en arrivant à elle (bien plus rapide) */
+      const T = ac.length / ac.sampleRate, CH = bar * 4;
+      let b = 0;
+      const upto = (lim) => { while (b * bar < T && b * bar < lim) { play(ac, o, b * bar, b % LB, beat, LB); b++; } };
+      upto(CH * 1.5);
+      if (typeof ac.suspend === 'function') {
+        try {
+          for (let s = CH * 0.5; s < T; s += CH) { const s0 = s; ac.suspend(s0).then(() => { upto(s0 + CH * 1.5); ac.resume(); }); }
+          return;
+        } catch (e) { /* pas de pause possible : tout est posé d’avance */ }
+      }
+      upto(T);
+      return;
+    }
+    let b = 0, alive = true, to = 0;
+    const t0 = ac.currentTime + 0.15;
+    const tick = () => {
+      if (!alive) return;
+      while (t0 + b * bar < ac.currentTime + 1.2) { play(ac, o, t0 + b * bar, b % LB, beat, LB); b++; }
+      to = setTimeout(tick, 300);
+    };
+    tick();
+    fns.push(() => { alive = false; clearTimeout(to); });
+  }
+  /* structure commune : 8 mesures de groove, 8 avec mélodie, pause de 2 mesures toutes les 32 */
+  const part = (b) => ({intro: b < 4, mel: (b % 16) >= 8, brk: (b % 32) >= 30, fill: (b % 8) === 7, top: b % 32 === 0});
+
+  const TR = {
+    /* Électro 128 : la mineur, la - fa - do - sol */
+    m_electro(ac, L, fns) {
+      const P = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], R = [33, 29, 36, 31];
+      const ARP = [0, 1, 2, 1, 2, 0, 1, 2];
+      run(ac, L, fns, 128, (ac, o, t, b, q) => {
+        const p = part(b), c = b % 4;
+        if (p.top) D.crash(ac, o, t, 0.8);
+        for (let i = 0; i < 4; i++) {
+          if (!p.brk) D.kick(ac, o, t + i * q, 1);
+          if (!p.intro) D.hat(ac, o, t + i * q + q / 2, 0.9, true);
+          D.hat(ac, o, t + i * q + q * 0.25, 0.35); D.hat(ac, o, t + i * q + q * 0.75, 0.35);
+          if (i % 2 && !p.intro) D.clap(ac, o, t + i * q, 1);
+          if (!p.intro) bass(ac, o, t + i * q + q / 2, R[c], q * 0.45, 0.42, 420);
+        }
+        if (!p.intro) chord(ac, o, t + q * 1.5, P[c], q * 0.4, 0.07, {cut: 2200, wet: 0.3});
+        if (p.mel) for (let k = 0; k < 8; k++) lead(ac, o, t + k * q / 2, P[c][ARP[k]] + 12, q * 0.4, 0.07, 'square');
+        if (p.fill && !p.brk) for (let k = 0; k < 4; k++) D.snare(ac, o, t + 3 * q + k * q / 4, 0.3 + k * 0.15);
+      });
+    },
+    /* Hip-hop 90 : ré mineur, groove lourd et chaloupé */
+    m_hiphop(ac, L, fns) {
+      const P = [[62, 65, 69, 72], [58, 62, 65, 69], [53, 57, 60, 64], [60, 64, 67, 70]], R = [38, 34, 29, 36];
+      run(ac, L, fns, 90, (ac, o, t, b, q) => {
+        const p = part(b), c = b % 4, sw = q * 0.06;
+        [0, 1.75, 2.5].forEach((k) => { if (!p.brk) D.kick(ac, o, t + k * q, 1, true); });
+        [1, 3].forEach((k) => D.snare(ac, o, t + k * q, 1));
+        for (let k = 0; k < 8; k++) D.hat(ac, o, t + k * q / 2 + (k % 2 ? sw : 0), k % 2 ? 0.35 : 0.6);
+        bass(ac, o, t, R[c], q * 1.6, 0.5, 300, 'triangle'); bass(ac, o, t + 2.5 * q, R[c], q * 1.3, 0.45, 300, 'triangle');
+        if (!p.intro) keys(ac, o, t, P[c], q * 3.6, 0.07);
+        if (p.mel) [0, 1.5, 2, 3].forEach((k, i) => lead(ac, o, t + k * q, P[c][(i + b) % 4] + 12, q * 0.6, 0.06, 'triangle', 0.5));
+      });
+    },
+    /* Rock 140 : mi, accords saturés */
+    m_rock(ac, L, fns) {
+      const R = [40, 40, 36, 38], P = (r) => [r + 12, r + 19, r + 24];
+      run(ac, L, fns, 140, (ac, o, t, b, q) => {
+        const p = part(b), c = b % 4;
+        if (p.top) D.crash(ac, o, t, 1);
+        [0, 2, 2.5].forEach((k) => { if (!p.brk) D.kick(ac, o, t + k * q, 1); });
+        [1, 3].forEach((k) => D.snare(ac, o, t + k * q, 1.1));
+        for (let k = 0; k < 8; k++) D.hat(ac, o, t + k * q / 2, 0.5);
+        if (!p.intro) for (let k = 0; k < 8; k++) { chord(ac, o, t + k * q / 2, P(R[c]), q * 0.45, 0.06, {dist: true, cut: 1400, det: 0, type: 'sawtooth'}); bass(ac, o, t + k * q / 2, R[c], q * 0.45, 0.35, 380); }
+        if (p.mel) [0, 0.5, 1, 2, 3].forEach((k, i) => lead(ac, o, t + k * q, R[c] + 24 + [0, 3, 5, 7, 10][i], q * 0.45, 0.06, 'sawtooth', 0.2));
+        if (p.fill) [3, 3.25, 3.5, 3.75].forEach((k, i) => D.tom(ac, o, t + k * q, 200 - i * 30, 0.7));
+      });
+    },
+    /* Tambours 120 : percussions tribales et nappe grave */
+    m_tribal(ac, L, fns) {
+      run(ac, L, fns, 120, (ac, o, t, b, q) => {
+        const p = part(b);
+        for (let k = 0; k < 16; k++) D.shaker(ac, o, t + k * q / 4, k % 4 === 2 ? 1 : 0.5);
+        [0, 1.5, 2, 3.5].forEach((k) => D.tom(ac, o, t + k * q, 95, 0.9));
+        if (!p.intro) [1, 2.75, 3].forEach((k) => D.tom(ac, o, t + k * q, 160, 0.6));
+        if (!p.brk && !p.intro) [0, 2].forEach((k) => D.kick(ac, o, t + k * q, 0.9, true));
+        if (p.mel) [0.5, 1.25, 2.5, 3.25].forEach((k) => D.tom(ac, o, t + k * q, 240, 0.45));
+        if (b % 4 === 0) chord(ac, o, t, [45, 52, 57], q * 16, 0.05, {att: 1.5, cut: 700, wet: 0.5});
+      });
+    },
+    /* Synthwave 110 : arpèges et nappes des années 80 */
+    m_synth(ac, L, fns) {
+      const P = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], R = [45, 41, 36, 43];
+      run(ac, L, fns, 110, (ac, o, t, b, q) => {
+        const p = part(b), c = b % 4;
+        for (let i = 0; i < 4; i++) { if (!p.brk) D.kick(ac, o, t + i * q, 0.9); D.hat(ac, o, t + i * q + q / 2, 0.5); }
+        if (!p.intro) [1, 3].forEach((k) => D.snare(ac, o, t + k * q, 1));
+        for (let k = 0; k < 16; k++) bass(ac, o, t + k * q / 4, R[c] - 12 + (k % 2 ? 12 : 0), q * 0.22, 0.32, 650);
+        chord(ac, o, t, P[c], q * 4, 0.06, {att: 0.4, cut: 1500, wet: 0.5});
+        if (p.mel) [0, 0.75, 1.5, 2, 3].forEach((k, i) => lead(ac, o, t + k * q, P[c][i % 3] + 12 + (i === 4 ? 2 : 0), q * 0.7, 0.07, 'sawtooth', 0.5));
+      });
+    },
+    /* HIIT 150 : rapide et percutant, pour les efforts courts */
+    m_hiit(ac, L, fns) {
+      const R = [33, 33, 36, 31];
+      run(ac, L, fns, 150, (ac, o, t, b, q) => {
+        const p = part(b), c = b % 4;
+        if (p.top) D.crash(ac, o, t, 0.9);
+        for (let i = 0; i < 4; i++) { if (!p.brk) D.kick(ac, o, t + i * q, 1); if (!p.intro) bass(ac, o, t + i * q + q / 2, R[c], q * 0.4, 0.42, 520, 'square'); }
+        for (let k = 0; k < 16; k++) D.hat(ac, o, t + k * q / 4, k % 2 ? 0.25 : 0.5);
+        [1, 3].forEach((k) => D.clap(ac, o, t + k * q, 1.1));
+        if (p.mel) [0, 0.5, 1.5, 2, 2.5, 3.5].forEach((k, i) => lead(ac, o, t + k * q, R[c] + 36 + [0, 0, 3, 0, 7, 5][i], q * 0.3, 0.06, 'square', 0.2));
+        if (p.fill) for (let k = 0; k < 8; k++) D.snare(ac, o, t + 2 * q + k * q / 4, 0.3 + k * 0.08);
+      });
+    },
+    /* Lo-fi 80 : récupération et étirements */
+    m_calme(ac, L, fns) {
+      const P = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], R = [41, 40, 38, 36];
+      steady(ac, L, fns, 'pink', 1500, 6000, 0.012);
+      run(ac, L, fns, 80, (ac, o, t, b, q) => {
+        const p = part(b), c = b % 4;
+        [0, 2.5].forEach((k) => D.kick(ac, o, t + k * q, 0.6, true));
+        [1, 3].forEach((k) => D.snare(ac, o, t + k * q, 0.45));
+        for (let k = 0; k < 8; k++) D.hat(ac, o, t + k * q / 2 + (k % 2 ? q * 0.08 : 0), k % 2 ? 0.2 : 0.35);
+        keys(ac, o, t, P[c], q * 3.8, 0.06);
+        bass(ac, o, t, R[c] - 12, q * 1.8, 0.3, 260, 'sine'); bass(ac, o, t + 2 * q, R[c] - 12, q * 1.8, 0.25, 260, 'sine');
+        if (p.mel) [0.5, 1, 2.5].forEach((k, i) => keys(ac, o, t + k * q, [P[c][(i + 1) % 4] + 12], q, 0.05));
+      });
+    }
+  };
+  const LIST = [
+    ['m_electro', 'Électro · 128', 0.83], ['m_hiphop', 'Hip-hop · 90', 0.81], ['m_rock', 'Rock · 140', 0.76], ['m_tribal', 'Tambours · 120', 0.72],
+    ['m_synth', 'Synthwave · 110', 0.88], ['m_hiit', 'HIIT · 150', 0.74], ['m_calme', 'Lo-fi calme · 80', 0.83]
+  ];
+  const G = 'Musique sport (rythmée)';
+  LIST.forEach((l) => { AMBIANCES.push({g: G, id: l[0], n: l[1], lv: l[2]}); BUILD[l[0]] = TR[l[0]]; });
+  const MIDS = LIST.map((l) => l[0]);
+  window.SPORT_MUSIC = {LIST, TR};
+
+  /* ---- onglet Sport : choix de la musique ---- */
+  try { const st = JSON.parse(localStorage.getItem('sf-state') || '{}'); if (st.smus !== undefined) S.smus = st.smus; if (st.smauto !== undefined) S.smauto = st.smauto; } catch (e) { /* ignoré */ }
+  if (S.smus === undefined) S.smus = '';
+  if (S.smauto === undefined) S.smauto = true;
+  function setTrack(id) { /* une seule musique sport à la fois, les ambiances choisies restent */
+    MIDS.forEach((m) => { if (m !== id && Music.on(m)) Music.remove(m); });
+    if (id && !Music.on(id)) Music.add(id);
+  }
+  function musHTML() {
+    const b = '<button data-smus="" aria-pressed="false">Aucune</button>' + LIST.map((l) => '<button data-smus="' + l[0] + '" aria-pressed="false">' + l[1].replace(' · ', '<small>') + ' BPM</small></button>').join('');
+    return '<div id="smus-w"><p class="lbl">Musique</p><div class="seg" id="c-smus">' + b + '</div>' +
+      '<label class="note" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="smauto"> Musique calme pendant les étirements et la relaxation</label>' +
+      '<p class="note" style="margin:4px 0 0">Touche un style pour l’écouter ; il démarre avec la séance et baisse quand la voix parle. Séance sur la TV : active le mode TV dans l’onglet Sons.</p></div>';
+  }
+  const _rt = renderTab;
+  renderTab = function () {
+    const r = _rt.apply(this, arguments);
+    if (S.tab === 'sport' && !document.getElementById('smus-w')) {
+      const fz = document.getElementById('fz-w');
+      if (fz) fz.insertAdjacentHTML('afterend', musHTML());
+      syncControls();
+    }
+    return r;
+  };
+  const _sync = syncControls;
+  syncControls = function () {
+    _sync.apply(this, arguments);
+    document.querySelectorAll('[data-smus]').forEach((b) => { const on = b.dataset.smus === S.smus; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const a = document.getElementById('smauto'); if (a) a.checked = S.smauto !== false;
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button[data-smus]');
+    if (!b) return;
+    const id = b.dataset.smus;
+    if (id && id === S.smus && Music.playing()) { Music.pause(); syncControls(); return; } /* second appui : pause de l’écoute */
+    S.smus = id; save(); setTrack(id);
+    if (id) Music.play(); else if (!Music.ids().length) Music.pause();
+    syncControls();
+  });
+  document.addEventListener('change', (e) => { if (e.target && e.target.id === 'smauto') { S.smauto = e.target.checked; save(); } });
+
+  /* ---- pendant la séance ---- */
+  const CALM = ['fin', 'relax'];
+  const _sp = startPlayer;
+  startPlayer = function () {
+    if (S.tab === 'sport' && S.smus) setTrack(S.smus);
+    return _sp.apply(this, arguments);
+  };
+  const _ss = showSeg;
+  showSeg = function () {
+    _ss.apply(this, arguments);
+    try {
+      if (S.tab !== 'sport' || !S.smus || S.smauto === false || !P || !P.segs[P.i]) return;
+      const want = CALM.indexOf(P.segs[P.i].phase) >= 0 ? 'm_calme' : S.smus;
+      if (!Music.on(want)) { const was = Music.playing(); setTrack(want); if (was) Music.play(); }
+    } catch (e) { /* ignoré */ }
+  };
+})();
+</script>
+<style>
+#tv-test{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:#fff;font:600 18px Inter,sans-serif;text-align:center;padding:20px}
+#tv-test .dot{flex:none;width:38vmin;height:38vmin;border-radius:50%;background:#222;transition:none}
+#tv-test .vol label,#tv-test .vol b{color:#fff}
+#tv-test .btn{flex:none;height:auto;min-width:160px}
+#tv-test .dot.on{background:#ff7a2f}
+#tv-test .vol{width:min(420px,90vw)}
+#tv-test input{width:100%}
+</style>
+<script>
+/* ===== Mode TV (décembre 2026) =====
+   En recopie d'écran (Chromecast), l'image arrive sur la TV avec environ une seconde de retard, et le son
+   de Chrome reste souvent sur la tablette. Le mode TV retarde la voix et les bips du même temps, pour qu'ils
+   tombent avec l'image de la TV. Un test (flash + bip) permet de régler ce décalage à l'oreille. */
+(function () {
+  try { const r = JSON.parse(localStorage.getItem('sf-state') || 'null'); if (r) { S.tv = !!r.tv; if (typeof r.tvd === 'number' && r.tvd >= 0 && r.tvd <= 3) S.tvd = r.tvd; } } catch (e) { /* ignoré */ }
+  if (typeof S.tvd !== 'number') S.tvd = 1;
+  const delay = () => (S.tv ? S.tvd || 0 : 0) * 1000;
+
+  /* voix retardée */
+  const _say = Voice.say, _stop = Voice.stop;
+  Voice.say = function (text, tag, rate) {
+    const d = delay();
+    if (!d) return _say.apply(this, arguments);
+    if (!this.ok) return false;
+    clearTimeout(Voice.tvT);
+    const my = ++Voice.gen;
+    Voice.cur = {}; Voice.tag = tag;
+    Voice.tvT = setTimeout(() => { if (my === Voice.gen) _say.call(Voice, text, tag, rate); }, d);
+    return true;
+  };
+  Voice.stop = function () { clearTimeout(Voice.tvT); return _stop.apply(this, arguments); };
+
+  /* bips retardés */
+  const _beep = beep;
+  beep = function (f, l) { const d = delay(); if (!d) return _beep(f, l); setTimeout(() => _beep(f, l), d); };
+
+  /* réglages, dans le bloc Voix */
+  const _vh = voiceHTML;
+  voiceHTML = function () {
+    const h = _vh.apply(this, arguments);
+    if (!h) return h;
+    const tv = '<div id="tv-box" style="margin-top:14px"><p class="lbl">Écran sur la TV</p>' +
+      '<label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="tv-on"' + (S.tv ? ' checked' : '') + ' style="margin-top:3px"> <span>Mode TV : le son de la tablette attend l’image de la TV</span></label>' +
+      '<div class="vol" style="margin:10px 0 0"><label for="tv-d">Décalage : <b id="tv-dv">' + S.tvd.toFixed(1).replace('.', ',') + ' s</b></label><input id="tv-d" type="range" min="0" max="30" value="' + Math.round(S.tvd * 10) + '"' + (S.tv ? '' : ' disabled') + '></div>' +
+      '<button class="btn" id="tv-test-b" style="margin-top:8px">Régler avec le test flash + bip</button>' +
+      '<p class="note" style="margin:6px 0 0">La recopie d’écran Chromecast ne transmet souvent pas le son de Chrome : il reste sur la tablette, en avance sur l’image. Active le mode TV et règle le décalage jusqu’à ce que le bip tombe avec le flash sur la TV. Pour entendre le son par la TV, connecte la tablette en Bluetooth à la TV ou à une barre de son, puis refais le réglage.</p></div>';
+    return h.replace(/<\/div>$/, tv + '</div>');
+  };
+
+  const label = () => { const v = document.getElementById('tv-dv'); if (v) v.textContent = S.tvd.toFixed(1).replace('.', ',') + ' s'; document.querySelectorAll('#tv-dv2').forEach((x) => { x.textContent = v ? v.textContent : S.tvd.toFixed(1) + ' s'; }); };
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'tv-on') { S.tv = e.target.checked; save(); const r = document.getElementById('tv-d'); if (r) r.disabled = !S.tv; }
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target && (e.target.id === 'tv-d' || e.target.id === 'tv-d2')) { S.tvd = e.target.value / 10; save(); label(); document.querySelectorAll('#tv-d,#tv-d2').forEach((x) => { if (x !== e.target) x.value = e.target.value; }); }
+  });
+
+  /* test : un flash toutes les 2 s à l'écran (donc sur la TV) et un bip retardé du décalage */
+  function test() {
+    if (!S.tv) { S.tv = true; save(); const c = document.getElementById('tv-on'); if (c) c.checked = true; const r = document.getElementById('tv-d'); if (r) r.disabled = false; }
+    try { if (audio && audio.state === 'suspended') audio.resume(); } catch (e) { /* ignoré */ }
+    const w = document.createElement('div'); w.id = 'tv-test';
+    w.innerHTML = '<p style="margin:0">Regarde la TV et écoute : le bip doit tomber pile avec le flash.</p><div class="dot"></div>' +
+      '<div class="vol"><label for="tv-d2">Décalage : <b id="tv-dv2">' + S.tvd.toFixed(1).replace('.', ',') + ' s</b></label><input id="tv-d2" type="range" min="0" max="30" value="' + Math.round(S.tvd * 10) + '"></div>' +
+      '<p style="margin:0;font-weight:400;opacity:.8">Bip en avance : augmente. Bip en retard : diminue.</p><button class="btn pri" id="tv-ok">Terminé</button>';
+    document.body.appendChild(w);
+    const dot = w.querySelector('.dot');
+    const pulse = () => { dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), 160); beep(880, 0.12); };
+    pulse(); const iv = setInterval(pulse, 2000);
+    w.querySelector('#tv-ok').onclick = () => { clearInterval(iv); w.remove(); };
+  }
+  document.addEventListener('click', (e) => { if (e.target && e.target.id === 'tv-test-b') test(); });
+  window.tvTest = test;
+  try { refreshVoiceBox(); } catch (e) { /* ignoré */ }
 })();
 </script>
 </body></html>
