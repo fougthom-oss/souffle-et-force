@@ -1,5 +1,8 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Souffle et Force</title>
+<meta name="claude:search" content="Application d'entraînement qui compose des séances de yoga, respiration, mobilité, mobilisation articulaire et sport selon le temps, le niveau et le temps de tenue choisis. Un lecteur guide chaque exercice avec une silhouette animée et une petite vue du dessus. Coach sportif et yoga à la maison, style carnet d'exercices.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Souffle et Force"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>/* Icône écran d'accueil iPhone (apple-touch-icon) + favicon, dessinées depuis le logo */(function(){try{var s='<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFA46B"/><stop offset="1" stop-color="#D8401F"/></linearGradient></defs><rect width="48" height="48" fill="url(#g)"/><circle cx="24" cy="24" r="12" fill="none" stroke="#fff" stroke-width="3" opacity=".92"/><path d="M14 33.5 24 17l10 16.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',u='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s),h=document.head||document.documentElement;function add(r,href,t,sz){var l=document.createElement('link');l.rel=r;l.href=href;if(t)l.type=t;if(sz)l.sizes=sz;h.appendChild(l)}add('icon',u,'image/svg+xml');var i=new Image();i.onload=function(){var c=document.createElement('canvas');c.width=c.height=180;c.getContext('2d').drawImage(i,0,0,180,180);add('apple-touch-icon',c.toDataURL('image/png'),'','180x180')};i.src=u}catch(e){}})();</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -2550,7 +2553,7 @@ const S = {T: 30, level: 1, mix: 'eq', gear: [], seed: 1, voice: true, mvol: 0.5
 const TABS = [['accueil', 'Accueil'], ['seance', 'Séance'], ['yoga', 'Yoga'], ['mobilite', 'Mobilité'], ['cours', 'Cours'], ['semaine', 'Semaine'], ['travail', 'À travailler'], ['biblio', 'Exercices'], ['coh', 'Respiration'], ['medit', 'Méditation'], ['sons', 'Sons'], ['suivi', 'Suivi']];
 const SECT = {
   accueil: ['Souffle et Force', 'Sport, yoga et souffle. Choisis ce que tu veux faire aujourd’hui.', 'Page d’accueil', 'var(--acc)'],
-  seance: ['Séance', 'Sport, yoga et souffle dans une même séance, composée selon ton temps et ton niveau.', 'Sport et yoga mélangés', 'var(--sp)'],
+  seance: ['Séance', 'Coche ce que tu veux faire (M.A.C., mobilité, yoga, respiration, sport) : la séance est composée selon ton temps, ton niveau et ton temps de tenue.', 'À la carte', 'var(--sp)'],
   yoga: ['Yoga seul', 'Que des postures, du souffle et de la relaxation. Aucun exercice de sport.', 'Sans aucun sport', 'var(--yo)'],
   mobilite: ['Mobilité', 'Assouplis tes articulations et réveille ton corps : nuque, épaules, dos, hanches. Des mouvements lents, guidés à la voix.', 'Articulations et souplesse', '#E39A0B'],
   cours: ['Cours progressif', 'Un programme par semaines, étape après étape, pour avancer à ton rythme.', 'Progression par semaines', 'var(--acc)'],
@@ -6052,6 +6055,416 @@ svg.mo4 .halo{stroke:var(--sd-b);opacity:.55}
   document.addEventListener('click', (e) => { if (e.target && e.target.id === 'tv-test-b') test(); });
   window.tvTest = test;
   try { refreshVoiceBox(); } catch (e) { /* ignoré */ }
+})();
+</script>
+<style>
+/* ===== Décembre 2026 (v5) : disciplines cochables, temps de tenue, vue du dessus, diffusion TV ===== */
+.disc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.disc label{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surf);cursor:pointer;font-weight:500;line-height:1.25}
+.disc label small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.disc input{width:20px;height:20px;flex:none;accent-color:var(--acc,#E4572B)}
+.disc label.on{border-color:var(--acc,#E4572B);box-shadow:0 0 0 1px var(--acc,#E4572B) inset}
+.holdc{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.fig{position:relative}
+.topv{position:absolute;left:10px;top:10px;width:34%;max-width:170px;min-width:96px;background:color-mix(in srgb,var(--surf,#fff) 88%,transparent);border:1px solid var(--line,#ddd);border-radius:10px;padding:2px 4px 3px;pointer-events:none;z-index:2}
+.topv small{display:block;font-size:10px;line-height:1.2;color:var(--mut,#777);text-align:left}
+.fig .topv svg,.pl .fig .topv svg{width:100%;height:auto;max-height:none;display:block}
+.top .castb{margin-left:auto;background:none;border:0;color:inherit;padding:6px;border-radius:10px;cursor:pointer;display:grid;place-items:center}
+.top .castb svg,#p-cast svg{width:24px;height:24px}
+#cast-sheet{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#cast-sheet .card{max-width:520px;width:100%;margin:0;border-radius:20px 20px 0 0;max-height:88vh;overflow:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+#cast-sheet ol{margin:6px 0 0;padding-left:20px}
+#cast-sheet li{margin:4px 0}
+</style>
+<script>
+(function () {
+  const CAST_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><circle cx="3.5" cy="19.5" r=".9" fill="currentColor"/></svg>';
+
+  /* ---------- 1. Réglages mémorisés ---------- */
+  const DISC = [
+    ['mac', 'M.A.C.', 'Mobilisation articulaire contrôlée'],
+    ['mob', 'Mobilité', 'Articulations et souplesse'],
+    ['yoga', 'Yoga', 'Postures tenues'],
+    ['pran', 'Respiration', 'Pranayama, souffle'],
+    ['sport', 'Sport', 'Renforcement et cardio']
+  ];
+  const HOLDS = [0, 20, 30, 45, 60, 90];
+  S.disc = ['yoga', 'pran', 'sport']; S.hold = 0;
+  try {
+    const r = JSON.parse(localStorage.getItem('sf-state') || 'null');
+    if (r && Array.isArray(r.disc)) { const d = r.disc.filter((x) => DISC.some((y) => y[0] === x)); if (d.length) S.disc = d; }
+    if (r && HOLDS.indexOf(r.hold) >= 0) S.hold = r.hold;
+  } catch (e) { /* ignoré */ }
+
+  /* ---------- 2. Composition d’une séance à partir des disciplines cochées ---------- */
+  const W = {mac: 1, mob: 1, yoga: 1.6, pran: 0.7, sport: 1.6};
+  const HELD_MOB = ['mob_ischio', 'mob_flechisseur', 'mob_mollet', 'mob_fig4', 'mob_ouverture', 'mob_enfant', 'mob_fente', 'mob_accroupi'];
+  const FAMORD = ['stand', 'quad', 'plank', 'kneel', 'sit', 'prone', 'supine'];
+  const isHeld = (ex) => ex.t !== 'p' && ex.t !== 'r' && (HELD_MOB.indexOf(ex.id) >= 0 || /^iso_/.test(ex.id) || (/^(mob_|mac_|mc_|am_)/.test(ex.id) ? false : isStatic(ex)));
+  const baseDur = (ex, lv) => ex.d[lv - 1] || ex.d.filter(Boolean)[0] || 30;
+  function durOf(ex, lv) {
+    if (S.hold && isHeld(ex)) return S.hold;
+    return baseDur(ex, lv);
+  }
+  const mult = (ex) => (ex.bi ? 2 : 1);
+  const gearOk = (ex, gear) => !ex.eq || gear.indexOf(ex.eq) >= 0;
+  function poolOf(d, lv, gear) {
+    return EX.filter((e) => {
+      if (!e.mo && e.t !== 'p') return false;
+      if ((e.lv || 1) > lv || !gearOk(e, gear) || !e.d) return false;
+      if (d === 'mac') return /^mac_/.test(e.id);
+      if (d === 'mob') return /^mob_/.test(e.id);
+      if (d === 'pran') return e.t === 'p' && e.id !== 'coherence' && e.ph.indexOf('pran') >= 0;
+      if (d === 'sport') return e.t === 's' && ['force', 'cardio', 'gain'].indexOf(e.k) >= 0 && (e.ph.indexOf('main') >= 0 || e.ph.indexOf('chauf') >= 0);
+      if (d === 'yoga') return e.t === 'y' && ['yoga', 'equi', 'etir', 'chauf', 'force'].indexOf(e.k) >= 0 && e.ph.length && !/^(mob_|mac_|mc_|am_)/.test(e.id) && e.ph.indexOf('ouv') < 0;
+      return false;
+    });
+  }
+  const PHID = {mac: 'chauf', mob: 'chauf', sport: 'main', yoga: 'main', pran: 'pran'};
+  const PHN = {mac: 'M.A.C. : mobilisation articulaire contrôlée', mob: 'Mobilité', sport: 'Sport', yoga: 'Yoga', pran: 'Souffle'};
+  const PHL = {mac: 'M.A.C.', mob: 'Mobilité', sport: 'Sport', yoga: 'Yoga', pran: 'Souffle'};
+  function famRank(ex) { const f = typeof window.famOf === 'function' ? window.famOf(ex) : null; const i = FAMORD.indexOf(f); return i < 0 ? 3.5 : i; }
+
+  function composeDisc(T, lv, gear, seed, disc) {
+    const total = T * 60, rand = rng(seed * 7919 + T * 31 + lv * 101 + disc.join('').length * 977 + (S.hold || 0));
+    const soft = disc.indexOf('yoga') >= 0 || disc.indexOf('pran') >= 0;
+    const relaxT = soft ? Math.min(300, Math.max(90, r5(total * 0.1))) : 60;
+    const phases = [];
+    let ouv = null;
+    if (soft && T >= 20) { ouv = {ex: EXBY.sukha, dur: 60, round: 1, rounds: 1}; phases.push({id: 'ouv', n: 'Centrage', lbl: 'Centrage', items: [ouv]}); }
+    const budget = total - relaxT - (ouv ? 60 : 0);
+    const order = ['mac', 'mob', 'sport', 'yoga', 'pran'].filter((d) => disc.indexOf(d) >= 0);
+    const wsum = order.reduce((a, d) => a + W[d], 0) || 1;
+    let carry = 0;
+    order.forEach((d, di) => {
+      const tgt = Math.max(60, r5(budget * W[d] / wsum + carry));
+      const pool = poolOf(d, lv, gear).map((e) => ({e, k: rand() - (e.lv === lv ? 0.25 : 0)})).sort((a, b) => a.k - b.k).map((x) => x.e);
+      if (d === 'sport') pool.sort((a, b) => (b.ph.indexOf('chauf') >= 0 && b.k === 'cardio' ? 1 : 0) - (a.ph.indexOf('chauf') >= 0 && a.k === 'cardio' ? 1 : 0));
+      const items = [];
+      let sum = 0;
+      for (const ex of pool) {
+        if (sum >= tgt * 0.94) break;
+        const c = durOf(ex, lv) * mult(ex);
+        if (items.length && sum + c > tgt * 1.1) continue;
+        items.push({ex, dur: durOf(ex, lv), round: 1, rounds: 1});
+        sum += c;
+      }
+      /* pas assez d’exercices différents pour remplir le temps : on refait le circuit (2e, 3e tour) */
+      if (items.length && sum < tgt * 0.8 && d !== 'pran') {
+        const one = items.slice(), per = one.reduce((a, it) => a + it.dur * mult(it.ex), 0);
+        const R = Math.min(4, Math.max(1, Math.round(tgt / per)));
+        for (let k = 2; k <= R; k++) one.forEach((it) => { items.push({ex: it.ex, dur: it.dur, round: k, rounds: R}); sum += it.dur * mult(it.ex); });
+        one.forEach((it) => { it.rounds = R; });
+      }
+      /* ajuste le temps des mouvements dynamiques ; les postures tenues gardent le temps de tenue choisi */
+      const flex = items.filter((it) => !(S.hold && isHeld(it.ex)));
+      let diff = tgt - sum, g = 0;
+      while (Math.abs(diff) >= 5 && flex.length && g++ < 400) {
+        const it = flex[g % flex.length], st = Math.sign(diff) * 5, base = baseDur(it.ex, lv);
+        if (it.dur + st < 15 || it.dur + st > Math.max(90, base * (d === 'pran' ? 4 : 2))) { if (g > flex.length * 30) break; continue; }
+        it.dur += st; diff -= st * mult(it.ex);
+      }
+      carry = di < order.length - 1 ? diff : 0;
+      if (d === 'yoga') items.sort((a, b) => famRank(a.ex) - famRank(b.ex) || (a.ex.o || 0) - (b.ex.o || 0));
+      if (items.length) phases.push({id: PHID[d], n: PHN[d], lbl: PHL[d], disc: d, items});
+    });
+    const relax = {ex: EXBY.savasana, dur: relaxT, round: 1, rounds: 1};
+    phases.push({id: 'relax', n: 'Relaxation', lbl: 'Relaxation', items: [relax]});
+    let sum = phases.reduce((a, p) => a + itemsTotal(p.items), 0);
+    relax.dur += total - sum;
+    /* trop long : on raccourcit les mouvements dynamiques, puis on retire des exercices */
+    let g = 0;
+    while (relax.dur < 60 && g++ < 600) {
+      const fl = [];
+      phases.forEach((p) => { if (p.id !== 'relax' && p.id !== 'ouv') p.items.forEach((it) => { if (!(S.hold && isHeld(it.ex)) && it.dur > 20) fl.push(it); }); });
+      if (fl.length) { const it = fl[g % fl.length]; it.dur -= 5; relax.dur += 5 * mult(it.ex); continue; }
+      const big = phases.filter((p) => p.id !== 'relax' && p.id !== 'ouv' && p.items.length > 1).sort((a, b) => b.items.length - a.items.length)[0];
+      if (!big) break;
+      const it = big.items.pop(); relax.dur += it.dur * mult(it.ex);
+    }
+    sum = phases.reduce((a, p) => a + itemsTotal(p.items), 0);
+    return {T, level: lv, mix: 'disc', total, phases, final: sum, disc: disc.slice()};
+  }
+  window.composeDisc = composeDisc;
+  const _cs = composeSession;
+  composeSession = function (T, level, mix, gear, seed) {
+    if (S.tab === 'seance') return composeDisc(T, level, gear, seed, S.disc.length ? S.disc : ['yoga']);
+    if (S.tab === 'yoga') return composeDisc(T, level, gear, seed, ['yoga', 'pran']);
+    return _cs.apply(this, arguments);
+  };
+  const _dm = defaultMeta;
+  defaultMeta = function () {
+    if (S.tab === 'seance') return {k: 'Séance', n: DISC.filter((d) => S.disc.indexOf(d[0]) >= 0).map((d) => d[1]).join(' + ')};
+    return _dm();
+  };
+
+  /* ---------- 3. Interface : cases à cocher + temps de tenue ---------- */
+  function discHTML() {
+    return '<div id="disc-w"><p class="lbl">Ce que tu veux faire (coche une ou plusieurs disciplines)</p><div class="disc">' +
+      DISC.map((d) => '<label class="' + (S.disc.indexOf(d[0]) >= 0 ? 'on' : '') + '"><input type="checkbox" data-disc="' + d[0] + '"' + (S.disc.indexOf(d[0]) >= 0 ? ' checked' : '') + '><span>' + d[1] + '<small>' + d[2] + '</small></span></label>').join('') +
+      '</div><p class="note" style="margin:6px 0 0">La séance est construite avec les disciplines cochées, dans cet ordre : M.A.C., mobilité, sport, yoga, respiration, puis relaxation.</p></div>';
+  }
+  function holdHTML() {
+    return '<div id="hold-w"><p class="lbl">Temps de tenue des postures</p><div class="holdc">' +
+      HOLDS.map((h) => '<button class="chip' + (S.hold === h ? ' on' : '') + '" data-hold="' + h + '" aria-pressed="' + (S.hold === h) + '">' + (h ? h + '<small>s</small>' : 'Auto') + '</button>').join('') +
+      '</div><p class="note" id="hold-note" style="margin:6px 0 0"></p></div>';
+  }
+  function holdNote() {
+    const n = document.getElementById('hold-note');
+    if (!n) return;
+    n.textContent = S.hold ? 'Chaque posture tenue dure ' + S.hold + ' s (par côté). Plus le temps est long, moins il y a de postures dans la séance ; la durée totale ne change pas.' : 'Auto : chaque posture garde son temps conseillé selon ton niveau.';
+  }
+  const _rt = renderTab;
+  renderTab = function () {
+    const r = _rt.apply(this, arguments);
+    if (S.tab === 'seance' || S.tab === 'yoga') {
+      const card = document.querySelector('#pane section.card');
+      if (card) {
+        if (S.tab === 'seance') {
+          const g = document.getElementById('mw-s');
+          const box = g ? g.closest('div').parentNode : null;
+          if (box && box !== card) box.remove();
+          if (!document.getElementById('disc-w')) card.insertAdjacentHTML('afterbegin', discHTML());
+          document.querySelectorAll('#pane .vol').forEach((v) => { if (/mw-/.test(v.innerHTML)) v.remove(); });
+        }
+        if (!document.getElementById('hold-w')) {
+          const lv = document.getElementById('c-lv');
+          if (lv && lv.parentNode) lv.parentNode.insertAdjacentHTML('afterend', holdHTML()); else card.insertAdjacentHTML('beforeend', holdHTML());
+        }
+        holdNote();
+      }
+    }
+    return r;
+  };
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!t || !t.dataset || !t.dataset.disc) return;
+    const d = t.dataset.disc;
+    S.disc = S.disc.filter((x) => x !== d);
+    if (t.checked) S.disc.push(d);
+    if (!S.disc.length) { S.disc = [d]; t.checked = true; }
+    t.closest('label').classList.toggle('on', t.checked);
+    save(); refresh();
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button[data-hold]');
+    if (!b) return;
+    S.hold = +b.dataset.hold; save();
+    document.querySelectorAll('[data-hold]').forEach((x) => { const on = +x.dataset.hold === S.hold; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    holdNote(); refresh();
+  });
+
+  /* ---------- 4. Silhouettes : sens du regard pose par pose, épaules et hanches en vue de face ---------- */
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const f1 = (v) => v.toFixed(1);
+  /* corrections d’animation : l’inchworm partait vers la droite puis finissait la planche tête à gauche */
+  const fixMo = (id, i, s) => { const e = EXBY[id]; if (e && e.mo && e.mo[i] !== undefined) { e.mo[i] = s; delete e._tl; delete e._view; } };
+  fixMo('mob_inchworm', 2, '98,62 88,64 46,74 88,78 88,92 86,78 86,92 30,84 14,91 32,84 16,91');
+  /* salutations : l’animation suit maintenant les étapes décrites (fente basse, planche, chaturanga, chien tête en haut) */
+  const setMo = (id, k) => { const e = EXBY[id]; if (e && e.mo) { e.mo = k; delete e._tl; delete e._view; } };
+  const LUNGE = '34,50 42,56 64,72 38,74 36,92 40,74 38,92 46,72 44,92 88,90 106,91';
+  const KPLANK = '26,58 36,64 68,78 35,78 34,92 38,78 36,92 84,90 100,84 86,90 102,84';
+  const UPDOG = '30,40 36,48 70,80 36,64 36,92 38,64 38,92 88,86 106,91 90,86 108,91';
+  setMo('surya1', [PS.up, PS.fold, LUNGE, KPLANK, PS.cobra, PS.chien, PS.fold, PS.up]);
+  setMo('surya2', [PS.up, PS.fold, PS.plank, PS.pushB, UPDOG, PS.chien, PS.fold, PS.up]);
+  if (EXBY.surya1) EXBY.surya1.c = 'Bras levés, flexion avant, fente basse (une jambe recule), planche genoux au sol, cobra bas, chien tête en bas, puis reviens debout en remontant les bras. Un mouvement par souffle, 3 à 4 cycles.';
+  if (EXBY.surya2) EXBY.surya2.c = 'Bras levés (Urdhva Hastasana), flexion avant (Uttanasana), planche, descente en Chaturanga coudes serrés, chien tête en haut, chien tête en bas, puis retour debout. Un souffle par mouvement, 4 à 5 cycles.';
+  const FACE2 = {surya1: -1, surya2: -1, surya3: -1, pasa: -1};
+  Object.keys(FACE2).forEach((k) => { if (EXBY[k]) { EXBY[k].face = FACE2[k]; delete EXBY[k]._view; } });
+  const NOPOSE = ['ustra', 'matsyasana', 'roue', 'purvotta', 'urdhva_dhanu', 'kapota', 'ti_inv', 'setuy', 'pont', 'viparita'];
+  /* sens du regard déduit de la pose elle-même (null : pas d’indice net) */
+  function poseFace(P) {
+    const tv = sub(P[2], P[1]);
+    const lift = P[1][1] < 82;
+    /* hanches plus hautes que les épaules, jambes tendues, pieds au sol : flexion avant, chien tête en bas */
+    if (lift && P[1][1] > P[2][1] + 6 && Math.abs(tv[0]) > 3) {
+      const st = [[7, 8], [9, 10]].every(([k, a]) => { const v = sub(P[a], P[2]), w = sub(P[k], P[2]), l = Math.hypot(v[0], v[1]) || 1; return Math.abs(w[0] * v[1] - w[1] * v[0]) / l < 6 && P[a][1] > 84; });
+      if (st) return Math.sign(P[1][0] - P[2][0]);
+    }
+    /* tronc horizontal, épaules décollées, une main ou un coude au sol sous l’épaule : poitrine vers le sol */
+    if (lift && Math.abs(tv[0]) >= Math.abs(tv[1]) * 0.9) {
+      const under = [4, 6].some((i) => Math.abs(P[i][0] - P[1][0]) < 16 && P[i][1] - P[1][1] > 12 && P[i][1] > 84) || [3, 5].some((i) => Math.abs(P[i][0] - P[1][0]) < 12 && P[i][1] > 84);
+      if (under) return -Math.sign(tv[0]);
+    }
+    return null;
+  }
+  /* planche, pompes, quatre pattes : la tête prolonge le dos (« nuque longue »), sauf cambrure voulue (cobra, chien tête en haut) */
+  function neckLong(P) {
+    const tv = sub(P[2], P[1]);
+    if (!(P[1][1] < 82 && Math.abs(tv[0]) >= Math.abs(tv[1]) * 0.9)) return P;
+    const under = [4, 6].some((i) => Math.abs(P[i][0] - P[1][0]) < 16 && P[i][1] - P[1][1] > 12 && P[i][1] > 84) || [3, 5].some((i) => Math.abs(P[i][0] - P[1][0]) < 12 && P[i][1] > 84);
+    if (!under) return P;
+    const ax = sub(P[1], P[11]), al = Math.hypot(ax[0], ax[1]) || 1, u = [ax[0] / al, ax[1] / al];
+    const hv = sub(P[0], P[1]), hl = Math.hypot(hv[0], hv[1]) || 1, off = Math.abs(hv[0] * u[1] - hv[1] * u[0]);
+    if (off < 1.5 || off > 7) return P;
+    const Q = P.slice(); Q[0] = [P[1][0] + u[0] * hl, P[1][1] + u[1] * hl];
+    return Q;
+  }
+  function settleFace(ex) {
+    if (ex._f5 || !ex._tl || ex._view !== 'profil') return;
+    ex._f5 = 1;
+    if (ex.face || NOPOSE.indexOf(ex.id) >= 0) { ex._nopose = true; return; }
+    let v = 0;
+    ex._tl.K.forEach((P) => { const f = poseFace(P); if (f) v += f; });
+    if (v && Math.sign(v) !== ex._face) ex._face = Math.sign(v);
+  }
+  const _moSVG = moSVG;
+  moSVG = function (ex, mir) {
+    if (!ex._tl) moBuild(ex);
+    if (!ex._view) { _moSVG(ex, mir); settleFace(ex); return _moSVG(ex, mir); }
+    settleFace(ex);
+    return _moSVG(ex, mir);
+  };
+  const _apply = moApply;
+  moApply = function (svg, P) {
+    const ex = EXBY[svg.dataset.id] || {};
+    const r0 = svg._r4;
+    if (r0 && !r0.face && !ex._nopose) { const f = poseFace(P); r0.c = f || ex._face || r0.c; }
+    if (ex._view === 'profil' && !ex._nopose) P = neckLong(P);
+    _apply(svg, P);
+    const r = svg._r4;
+    if (!r) return;
+    if (r.face) faceRoots(r, P);
+    if (svg._top) drawTop(svg._top, P, r, ex);
+  };
+  function perp(P) { const t = sub(P[2], P[1]), l = Math.hypot(t[0], t[1]) || 1; return [-t[1] / l, t[0] / l]; }
+  /* vue de face : les bras partent des épaules et les jambes des hanches, pas d’un seul point */
+  function faceRoots(r, P) {
+    const pd = perp(P);
+    const pr = (a, o) => (a[0] - o[0]) * pd[0] + (a[1] - o[1]) * pd[1];
+    const roots = (ga, gb, o, w, key1, key2) => {
+      const ea = [+ga[key1].getAttribute('x2'), +ga[key1].getAttribute('y2')], eb = [+gb[key1].getAttribute('x2'), +gb[key1].getAttribute('y2')];
+      const sa = pr(ea, o) >= pr(eb, o) ? 1 : -1;
+      [[ga, sa], [gb, -sa]].forEach(([g, s]) => { g[key1].setAttribute('x1', f1(o[0] + pd[0] * w * s)); g[key1].setAttribute('y1', f1(o[1] + pd[1] * w * s)); });
+    };
+    roots(r.near, r.far, P[1], 6.5, 'b1');
+    roots(r.near, r.far, P[2], 4.2, 'j1');
+    r._sh = [[P[1][0] + pd[0] * 6.5, P[1][1] + pd[1] * 6.5], [P[1][0] - pd[0] * 6.5, P[1][1] - pd[1] * 6.5]];
+  }
+
+  /* ---------- 5. Vue du dessus (petit encart en haut à gauche du lecteur) ---------- */
+  const TW = 7, TH = 4.5, ZS = 1.5, ZC = 24;
+  function topSVG(mir) {
+    const L = (c, w) => '<polyline class="' + c + '" stroke-width="' + w + '" points="0,0 0,0"/>';
+    return '<svg class="mo4 topsv" viewBox="0 0 120 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g' + (mir ? ' transform="matrix(-1 0 0 1 120 0)"' : '') + '>' +
+      '<rect x="1" y="1" width="118" height="46" rx="5" fill="none" stroke="currentColor" stroke-opacity=".12"/>' +
+      L('bod t-sp', 6) + L('bod t-sh', 5) + L('bod t-hp', 5) + L('t-lf far', 4) + L('t-ln', 4) + L('t-af far', 3.4) + L('t-an', 3.4) +
+      '<circle class="bod t-hd" r="5.2" cx="0" cy="0"/><polyline class="bod t-ns" stroke-width="2.6" points="0,0 0,0"/></g></svg>';
+  }
+  function drawTop(top, P, r, ex) {
+    const q = (s) => top.querySelector(s);
+    if (!top._c) {
+      const cls = (el) => (el && el.classList.contains('sr') ? 'sr' : 'sl');
+      const set = (s, c) => { const e = q(s); e.classList.remove('sr', 'sl'); e.classList.add(c); };
+      set('.t-an', cls(r.near.b1)); set('.t-af', cls(r.far.b1)); set('.t-ln', cls(r.near.j1)); set('.t-lf', cls(r.far.j1));
+      top._c = 1;
+    }
+    const face = r.face, pt = (x, z) => f1(x) + ',' + f1(ZC + z * ZS);
+    const ia = [3, 4], ib = [5, 6], la = r.sw ? [9, 10] : [7, 8], lb = r.sw ? [7, 8] : [9, 10];
+    let sh, hp, an, af, ln, lf, nose;
+    if (!face) {
+      /* profil : l’axe avant-arrière reste horizontal, la largeur du corps devient verticale (côté proche en bas) */
+      sh = [[P[1][0], TW], [P[1][0], -TW]]; hp = [[P[2][0], TH], [P[2][0], -TH]];
+      const arm = (i, z) => [[P[1][0], z], [P[i[0]][0], z * 1.05], [P[i[1]][0], z * 1.1]];
+      const leg = (i, z) => [[P[2][0], z], [P[i[0]][0], z], [P[i[1]][0], z]];
+      an = arm(ia, TW); af = arm(ib, -TW); ln = leg(la, TH); lf = leg(lb, -TH);
+      const hv = sub(P[0], P[1]), l = Math.hypot(hv[0], hv[1]) || 1, n = [r.c * hv[1] / l * -1, 0];
+      const tvx = sub(P[2], P[1]), tl = Math.hypot(tvx[0], tvx[1]) || 1, fx = r.c * tvx[1] / tl; /* composante horizontale du devant */
+      nose = Math.abs(fx) > 0.35 ? [[P[0][0], 0], [P[0][0] + Math.sign(fx) * 8, 0]] : null;
+      void n;
+    } else {
+      /* face : la largeur reste horizontale, la profondeur est à plat ; le regard vient vers nous (vers le bas) */
+      const s = r._sh || [[P[1][0] - 6.5, P[1][1]], [P[1][0] + 6.5, P[1][1]]];
+      sh = [[s[0][0], 0], [s[1][0], 0]]; hp = [[P[2][0] - 4.2, 0], [P[2][0] + 4.2, 0]];
+      const xs = (el) => +el.getAttribute('x1');
+      const arm = (g, i) => [[xs(g.b1), 0], [P[i[0]][0], 1.5], [P[i[1]][0], 3]];
+      const leg = (g, i) => [[xs(g.j1), 0], [P[i[0]][0], 0.8], [P[i[1]][0], 1.5]];
+      an = arm(r.near, ia); af = arm(r.far, ib); ln = leg(r.near, la); lf = leg(r.far, lb);
+      nose = [[P[0][0], 0], [P[0][0], 6]];
+    }
+    const pl = (s, a) => q(s).setAttribute('points', a.map((p) => pt(p[0], p[1])).join(' '));
+    pl('.t-sh', sh); pl('.t-hp', hp); pl('.t-sp', [[P[1][0], 0], [P[2][0], 0]]);
+    pl('.t-an', an); pl('.t-af', af); pl('.t-ln', ln); pl('.t-lf', lf);
+    const hd = q('.t-hd'); hd.setAttribute('cx', f1(P[0][0])); hd.setAttribute('cy', f1(ZC));
+    const ns = q('.t-ns');
+    if (nose) { ns.setAttribute('points', pt(nose[0][0], nose[0][1]) + ' ' + pt(nose[1][0], nose[1][1] / ZS)); ns.style.display = ''; } else ns.style.display = 'none';
+    void ex;
+  }
+  function addTop() {
+    const fig = document.querySelector('#layer .fig');
+    if (!fig) return;
+    const svg = fig.querySelector('svg.mo4');
+    if (!svg || fig.querySelector('.topv')) return;
+    const ex = EXBY[svg.dataset.id];
+    if (!ex || !ex.mo) return;
+    const d = document.createElement('div');
+    d.className = 'topv';
+    d.innerHTML = '<small>Vue du dessus</small>' + topSVG(svg.dataset.mir === '1');
+    fig.appendChild(d);
+    svg._top = d.querySelector('svg');
+    /* cadrage fixe autour du corps sur toute l’animation (zoom quand on est debout) */
+    let lo = 1e9, hi = -1e9;
+    ex._tl.K.forEach((P) => P.forEach((p) => { lo = Math.min(lo, p[0]); hi = Math.max(hi, p[0]); }));
+    const span = Math.max(30, hi - lo + 22), H = Math.max(30, span / 2.5), Wd = H * 2.5, cx = (lo + hi) / 2;
+    const vx = svg.dataset.mir === '1' ? 120 - cx - Wd / 2 : cx - Wd / 2;
+    svg._top.setAttribute('viewBox', f1(vx) + ' ' + f1(ZC - H / 2) + ' ' + f1(Wd) + ' ' + f1(H));
+    const fr = svg._top.querySelector('rect'); if (fr) fr.remove();
+    if (svg._r4) moApply(svg, MO_REDUCED ? ex._tl.K[ex._tl.K.length - 1] : moPose(ex, performance.now() / 1000));
+  }
+  const _ss = showSeg;
+  showSeg = function () {
+    _ss.apply(this, arguments);
+    try { addTop(); addCastP(); } catch (e) { /* ignoré */ }
+  };
+  /* la fiche d’un exercice aussi */
+  const _od = typeof openDetail === 'function' ? openDetail : null;
+  if (_od) openDetail = function () { const r = _od.apply(this, arguments); try { addTop(); } catch (e) { /* ignoré */ } return r; };
+
+  /* ---------- 6. Diffusion sur la TV (bouton « cast ») ---------- */
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function castSheet() {
+    if (document.getElementById('cast-sheet')) return;
+    const w = document.createElement('div');
+    w.id = 'cast-sheet';
+    const ios = '<p class="lbl" style="margin-top:10px">Depuis un iPhone ou un iPad (Apple TV ou TV compatible AirPlay)</p><ol>' +
+      '<li>Ouvre le <b>Centre de contrôle</b> : glisse le doigt depuis le coin en haut à droite de l’écran.</li>' +
+      '<li>Touche <b>Recopie de l’écran</b> (les deux rectangles superposés).</li>' +
+      '<li>Choisis ta TV. Le son de la voix et des bips passe aussi par la TV.</li>' +
+      '<li>Tourne le téléphone à l’horizontale et lance la séance en <b>plein écran</b>.</li></ol>';
+    const and = '<p class="lbl" style="margin-top:10px">Depuis Android ou un ordinateur (Chromecast, Google TV)</p><ol>' +
+      '<li>Dans Chrome, ouvre le menu <b>⋮</b> puis <b>Caster…</b> (ou « Partager l’écran » dans les réglages rapides d’Android).</li>' +
+      '<li>Choisis la TV ; si le son reste sur l’appareil, active le mode TV ci-dessous pour le caler sur l’image.</li></ol>';
+    w.innerHTML = '<section class="card" role="dialog" aria-modal="true" aria-label="Diffuser sur la TV"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b style="font-size:17px">Diffuser sur la TV</b><button class="x" id="cast-x">Fermer</button></div>' +
+      '<p class="note" style="margin:6px 0 0">Une page web ne peut pas lancer elle-même la diffusion : c’est le téléphone qui recopie son écran sur la TV. Voici comment faire.</p>' +
+      (iOS ? ios + and : and + ios) +
+      '<label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start;margin-top:12px"><input type="checkbox" id="cast-tv"' + (S.tv ? ' checked' : '') + ' style="margin-top:3px"> <span>Mode TV : le son attend l’image de la TV (utile si l’image arrive en retard)</span></label>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" id="cast-test">Régler le décalage (flash + bip)</button>' + (canFS() ? '<button class="btn pri" id="cast-fs">Plein écran</button>' : '') + '</div></section>';
+    document.body.appendChild(w);
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('.castb') || t.closest('#p-cast')) { castSheet(); return; }
+    if (t.id === 'cast-x' || t.id === 'cast-sheet') { const s = document.getElementById('cast-sheet'); if (s) s.remove(); return; }
+    if (t.id === 'cast-test') { const s = document.getElementById('cast-sheet'); if (s) s.remove(); if (window.tvTest) window.tvTest(); return; }
+    if (t.id === 'cast-fs') { try { document.documentElement.requestFullscreen(); } catch (er) { /* ignoré */ } const s = document.getElementById('cast-sheet'); if (s) s.remove(); }
+  });
+  document.addEventListener('change', (e) => { if (e.target && e.target.id === 'cast-tv') { S.tv = e.target.checked; save(); const c = document.getElementById('tv-on'); if (c) c.checked = S.tv; } });
+  function addCastH() {
+    const top = document.querySelector('header.top');
+    if (top && !top.querySelector('.castb')) top.insertAdjacentHTML('beforeend', '<button class="castb" aria-label="Diffuser sur la TV" title="Diffuser sur la TV">' + CAST_SVG + '</button>');
+  }
+  function addCastP() {
+    const q = document.getElementById('p-quit');
+    if (q && !document.getElementById('p-cast')) q.insertAdjacentHTML('beforebegin', '<button class="x" id="p-cast" aria-label="Diffuser sur la TV" style="display:grid;place-items:center;padding:4px 8px">' + CAST_SVG + '</button>');
+  }
+  const _bc = buildControls;
+  buildControls = function () { const r = _bc.apply(this, arguments); addCastH(); return r; };
+  addCastH();
+
+  /* ---------- 7. Redessine ---------- */
+  document.querySelectorAll('svg.mo').forEach((s) => { const ex = EXBY[s.dataset.id]; if (ex && ex.mo) { const d = document.createElement('div'); d.innerHTML = poseSVG(ex, s.dataset.mir === '1'); s.replaceWith(d.firstChild); } });
+  if (S.tab === 'seance' || S.tab === 'yoga') renderTab();
 })();
 </script>
 </body></html>
