@@ -1,6 +1,13 @@
 /* Personnage 3D (Mixamo) pour quelques postures. Si la 3D ne se charge pas, le dessin habituel reste. */
 (function(){
-var POSTURES={chien:{front:false,mains:true,sens:[1,-.55]},cobra:{front:false,mains:true,sens:[-1,-.05]},vira2:{front:true},trikona:{front:true}};
+/* postures contrôlées qui gardent le dessin habituel (la 3D les rendait mal) */
+var EXCLUS={};
+/* dessinées « de face » au départ mais dont la posture tenue se lit de profil */
+/* 1 = le regard suit la tête de la posture tenue ; -1 = à l’opposé (couché sur le dos) */
+var PROFIL={malasana:1,uttana:1,yogamudra:1,supta_vira:-1};
+/* buste penché en avant : le visage regarde du côté où part la tête */
+var CHARNIERE={ch_rdl:1,wu_gm:1,ch_gm:1};
+EXCLUS={kurma:1,supta_kurma:1};
 var THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js';
 var state=0,engine=null;
 function charge(src,ok){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){state=-1};document.head.appendChild(s)}
@@ -29,45 +36,79 @@ d.parts.forEach(function(P){
 });
 function V(x,y,z){return new T.Vector3(x,y,z||0)}
 function basis(up,fwd){var y=up.clone().normalize(),z=fwd.clone().addScaledVector(y,-fwd.dot(y)).normalize(),x=y.clone().cross(z);return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))}
+var DOWN=V(0,-1,0),AZ=V(0,0,1),AY=V(0,1,0);
 function swing(a,b){return new T.Quaternion().setFromUnitVectors(a.clone().normalize(),b.clone().normalize())}
-var DOWN=V(0,-1,0);
+function rz(a){return new T.Quaternion().setFromAxisAngle(AZ,a)}
 /* repos : bras et jambes ramenés le long du corps */
 var align={};function al(a,b,keys){var q=swing(by[b].pos.clone().sub(by[a].pos),DOWN);keys.forEach(function(k){align[k]=q})}
 ['Left','Right'].forEach(function(s){al(s+'Arm',s+'ForeArm',[s+'Arm']);al(s+'ForeArm',s+'Hand',[s+'ForeArm',s+'Hand']);al(s+'UpLeg',s+'Leg',[s+'UpLeg']);al(s+'Leg',s+'Foot',[s+'Leg'])});
-/* à partir des 12 points du dessin : une orientation pour chaque os */
-function solve(P,po){
- po.s=po.front?1:(P[0][0]<P[2][0]?-1:1);if(po.sens)po.pied=[po.s*po.sens[0],po.sens[1]];
- var v=P.map(function(p){return V((p[0]-60)/48,(94-p[1])/48)});
+/* --- lecture du dessin (mêmes règles de vue et de sens que la silhouette) --- */
+function nrm(v){var l=Math.hypot(v[0],v[1])||1;return[v[0]/l,v[1]/l]}
+function sub(a,b){return[a[0]-b[0],a[1]-b[1]]}
+function devant(v,c){var n=nrm(v);return[c*n[1],-c*n[0]]}
+function pied2d(knee,ank,c){
+ var sh=sub(ank,knee),fw=devant(sh,c),sn=nrm(sh),toe=[ank[0]+fw[0]*6+sn[0]*.8,ank[1]+fw[1]*6+sn[1]*.8],heel=[ank[0]-fw[0]*1.6,ank[1]-fw[1]*1.6];
+ if(toe[1]>95){if(Math.abs(sn[1])<.4){var d=Math.sign(sn[0])||-c;return[ank,[ank[0]+d*6,Math.min(94,ank[1]+.5)]]}return[ank,[ank[0]+c*5.5,Math.max(ank[1],93.5)]]}
+ return[heel,toe];
+}
+function p3(p){return V((p[0]-60)/48,(94-p[1])/48)}
+var NOM={ua:0,fa:0,th:0,sh:0};
+(function(){var L={ua:[],fa:[],th:[],sh:[]},seg={ua:[[1,3],[1,5]],fa:[[3,4],[5,6]],th:[[2,7],[2,9]],sh:[[7,8],[9,10]]};
+ Object.keys(EXBY).forEach(function(id){var e=EXBY[id];if(!e.mo)return;if(!e._tl)moBuild(e);var K=e._tl.K;
+  Object.keys(seg).forEach(function(k){seg[k].forEach(function(s){L[k].push(Math.hypot(K[0][s[0]][0]-K[0][s[1]][0],K[0][s[0]][1]-K[0][s[1]][1]))})})});
+ Object.keys(L).forEach(function(k){L[k].sort(function(a,b){return a-b});NOM[k]=L[k][Math.floor(L[k].length*.6)]})})();
+var infos={};
+/* une fois par exercice : de face ou de profil, sens du regard, et quel membre du dessin est le gauche */
+function info(id){
+ if(infos[id])return infos[id];var ex=EXBY[id],K=ex._tl.K,f=ex._view==='face'&&!PROFIL[id],c=(PROFIL[id]||CHARNIERE[id])?((function(P){return(P[0][0]<P[2][0]?-1:1)*(PROFIL[id]||1)})(tenue(ex))):(ex._face||1),o={front:f,c:c};
+ if(f){var da=0,dl=0;K.forEach(function(P){var v=P.map(p3),u=v[1].clone().sub(v[2]).normalize(),g=V(u.y,-u.x);da+=v[4].clone().add(v[3]).sub(v[6]).sub(v[5]).dot(g);dl+=v[8].clone().add(v[7]).sub(v[10]).sub(v[9]).dot(g)});
+  o.bras=da>=0?{Left:[3,4],Right:[5,6]}:{Left:[5,6],Right:[3,4]};o.jambes=dl>=0?{Left:[7,8],Right:[9,10]}:{Left:[9,10],Right:[7,8]}}
+ else{var P=tenue(ex),v=P.map(p3),u=v[1].clone().sub(v[2]),n=nrm(sub(P[2],P[1])),fw=V(c*n[1],c*n[0]),procheG=u.clone().cross(fw).z>0;
+  var a=[3,4],b=[5,6],j=ex._swapL?[9,10]:[7,8],k=ex._swapL?[7,8]:[9,10];
+  o.bras=procheG?{Left:a,Right:b}:{Left:b,Right:a};o.jambes=procheG?{Left:j,Right:k}:{Left:k,Right:j};o.proche=procheG?'Left':'Right'}
+ return infos[id]=o;
+}
+function solve(P,o){
+ var v=P.map(p3),rot={},c=o.c;
  function dir(a,b){return v[b].clone().sub(v[a])}
- var face=po.front, rot={};
- var upLow=dir(2,11),upHigh=dir(11,1);
- function fwd(u){return face?V(0,0,1):V(u.y,-u.x,0).multiplyScalar(po.s)}
- rot.Hips=basis(upLow,fwd(upLow));rot.Spine=rot.Hips;
- var chest=basis(upHigh,fwd(upHigh));rot.Spine1=rot.Hips.clone().slerp(chest,.6);rot.Spine2=rot.LeftShoulder=rot.RightShoulder=chest;
- var h=dir(1,0),head=basis(h,fwd(h));rot.Neck=chest.clone().slerp(head,.5);rot.Head=head;
- /* de face, la gauche du personnage est à droite de l'écran */
- var arms=[[3,4],[5,6]],legs=[[7,8],[9,10]];
- if(face){if(P[3][0]<P[5][0])arms.reverse();if(P[8][0]<P[10][0])legs.reverse()}
- [['Left',0,1],['Right',1,-1]].forEach(function(s){
-  var n=s[0],a=arms[s[1]],l=legs[s[1]];
-  function limb(name,from,to,base){var t=dir(from,to);if(t.lengthSq()<1e-6)t=DOWN.clone().applyQuaternion(base);rot[name]=swing(DOWN.clone().applyQuaternion(base),t).multiply(base);return rot[name]}
-  var ua=limb(n+'Arm',1,a[0],chest);limb(n+'ForeArm',a[0],a[1],ua);
-  var ul=limb(n+'UpLeg',2,l[0],rot.Hips);limb(n+'Leg',l[0],l[1],ul);
+ /* devant du corps, pour le segment qui descend de « haut » vers « bas » */
+ function fwd(haut,bas){if(o.front)return AZ.clone();var n=nrm(sub(P[bas],P[haut]));return V(c*n[1],c*n[0])}
+ function os(a,b){var t=dir(a,b);return t.lengthSq()<1e-5?AY.clone():t}
+ rot.Hips=basis(os(2,11),fwd(11,2));rot.Spine=rot.Hips;
+ var chest=basis(os(11,1),fwd(1,11));rot.Spine1=rot.Hips.clone().slerp(chest,.6);rot.Spine2=rot.LeftShoulder=rot.RightShoulder=chest;
+ var head=basis(os(1,0),fwd(0,1));rot.Neck=chest.clone().slerp(head,.5);rot.Head=head;
+ ['Left','Right'].forEach(function(n){
+  var a=o.bras[n],l=o.jambes[n],cote=n==='Left'?1:-1;
+  /* rotation dans le plan du dessin, à partir de la position « le long du corps » ; un segment raccourci part en profondeur */
+  function limb(name,from,to,base,nom,zs){
+   var t=dir(from,to),lg=Math.hypot(P[to][0]-P[from][0],P[to][1]-P[from][1]);if(t.lengthSq()<1e-6)t=DOWN.clone().applyQuaternion(base);
+   /* de face : le dessin part du milieu du corps, le personnage de l’épaule ou de la hanche */
+   if(o.front&&(from===1||from===2)){var w=Math.abs(by['Left'+(from===1?'Arm':'UpLeg')].pos.x-by['Right'+(from===1?'Arm':'UpLeg')].pos.x)*S/2,t2=t.clone().addScaledVector(V(1,0,0).applyQuaternion(base),-cote*w);if(t2.lengthSq()>.004)t=t2}
+   var ref=DOWN.clone().applyQuaternion(base),ang=Math.atan2(t.y,t.x)-Math.atan2(ref.y,ref.x);
+   while(ang>Math.PI)ang-=2*Math.PI;while(ang<-Math.PI)ang+=2*Math.PI;
+   var q=rz(ang).multiply(base);
+   if(lg<nom*.72&&!(!o.front&&/Leg$/.test(name)&&P[o.jambes[n][0]][1]>85)){var k=Math.max(0,lg/nom),sens=o.front?zs:(n===o.proche?1:-1),d=t.clone().normalize(),d3=d.clone().multiplyScalar(k).add(V(0,0,sens*Math.sqrt(1-k*k)));q=swing(d,d3).multiply(q)}
+   rot[name]=q;return q}
+  var ua=limb(n+'Arm',1,a[0],chest,NOM.ua,1);limb(n+'ForeArm',a[0],a[1],ua,NOM.fa,1);
+  var ul=limb(n+'UpLeg',2,l[0],rot.Hips,NOM.th,1);limb(n+'Leg',l[0],l[1],ul,NOM.sh,-1);
   rot[n+'Hand']=rot[n+'ForeArm'];
-  if(po.mains){var cur=DOWN.clone().applyQuaternion(rot[n+'ForeArm']);rot[n+'Hand']=swing(cur,V(po.s,-.05,0)).multiply(rot[n+'ForeArm'])}
+  var fo=dir(a[0],a[1]).normalize();
+  if(!o.front&&v[a[1]].y<.17&&fo.y<-.45){var h=Math.sign(v[0].x-v[2].x)||c,cur=DOWN.clone().applyQuaternion(rot[n+'ForeArm']),g=Math.atan2(-.05,h)-Math.atan2(cur.y,cur.x);rot[n+'Hand']=rz(g).multiply(rot[n+'ForeArm'])}
+  /* pieds */
+  var tib=dir(l[0],l[1]).normalize();
+  if(o.front){var ga=Math.atan2(tib.y,tib.x)+Math.PI/2;rot[n+'Foot']=tib.y<-.55?new T.Quaternion():rz(ga)}
+  else{var pd=pied2d(P[l[0]],P[l[1]],c),tx=pd[1][0]-pd[0][0],ty=-(pd[1][1]-pd[0][1]);rot[n+'Foot']=rz(Math.atan2(ty,tx)-Math.atan2(0,c)).multiply(new T.Quaternion().setFromAxisAngle(AY,c*Math.PI/2))}
  });
- return{rot:rot,v:v,legs:legs,arms:arms};
+ return{rot:rot,v:v};
 }
 var W={};
-function apply(P,po){
- var k=solve(P,po),rot=k.rot,restMid=by.LeftUpLeg.pos.clone().add(by.RightUpLeg.pos).multiplyScalar(.5),root=V(k.v[2].x,k.v[2].y,0);
+function apply(P,o){
+ var k=solve(P,o),rot=k.rot,restMid=by.LeftUpLeg.pos.clone().add(by.RightUpLeg.pos).multiplyScalar(.5),root=V(k.v[2].x,k.v[2].y,0);
  W={};
  order.forEach(function(b){
   var par=b.p>=0?list[b.p]:null,Q=par&&W[par.n],n=b.n,q,p;
-  if(rot[n]){q=rot[n].clone();if(align[n])q.multiply(align[n]);q.multiply(b.q)}
-  else if(/Foot$/.test(n)){var side=n.replace('Foot','');
-   if(po.pied){var rest=V(0,-.35,1).normalize(),cur=rest.clone().applyQuaternion(rot.Hips.clone());q=basis(V(0,1,0),V(po.s,0,0));var toe=rest.clone().applyQuaternion(q);q=swing(toe,V(po.pied[0],po.pied[1],0)).multiply(q).multiply(b.q)}
-   else q=b.q.clone()}
+  if(/Foot$/.test(n)&&rot[n])q=rot[n].clone().multiply(b.q);
+  else if(rot[n]){q=rot[n].clone();if(align[n])q.multiply(align[n]);q.multiply(b.q)}
   else if(Q){q=Q.q.clone().multiply(par.q.clone().invert()).multiply(b.q)}
   else q=rot.Hips.clone().multiply(b.q);
   if(n==='Hips')p=root.clone().add(b.pos.clone().sub(restMid).multiplyScalar(S).applyQuaternion(rot.Hips));
@@ -75,24 +116,33 @@ function apply(P,po){
   else p=b.pos.clone().multiplyScalar(S);
   W[n]={p:p,q:q};
  });
- /* le point le plus bas touche le sol */
- var min=1e9;['LeftHand','RightHand','LeftFoot','RightFoot','LeftToeBase','RightToeBase','LeftLeg','RightLeg','Hips','LeftForeArm','RightForeArm','Spine1','Head'].forEach(function(n){if(W[n]){var r=/Hips|Spine|Head/.test(n)?.11:/Hand|Toe/.test(n)?.025:.06;min=Math.min(min,W[n].p.y-r)}});
- order.forEach(function(b){var w=W[b.n];w.p.y-=min;b.bone.matrixWorld.compose(w.p,w.q,b.s.clone().multiplyScalar(S))});
+ /* le point le plus bas touche le sol, sauf si le dessin est en l’air (saut, barre, banc) */
+ var min=1e9;['LeftHand','RightHand','LeftFoot','RightFoot','LeftToeBase','RightToeBase','LeftToe_End','RightToe_End','LeftLeg','RightLeg','Hips','LeftForeArm','RightForeArm','LeftArm','RightArm','Spine1','Spine2','Head','HeadTop_End'].forEach(function(n){if(W[n]){var r=/Hips|Spine|^Head$/.test(n)?.11:/Hand|Toe|Top/.test(n)?.025:.06;min=Math.min(min,W[n].p.y-r)}});
+ var bas=Math.max.apply(null,P.map(function(p,i){return p[1]+(i===0?6:0)})),air=bas<86?(92-bas)/48:0;
+ order.forEach(function(b){var w=W[b.n];w.p.y+=air-min;b.bone.matrixWorld.compose(w.p,w.q,b.s.clone().multiplyScalar(S))});
 }
-
 sol.material.color.set(0xD8CFC2);sol.material.transparent=true;sol.material.opacity=.55;
+/* matériel du dessin (banc, mur, barre) */
+var mat=new T.MeshStandardMaterial({color:0x9a8f80,roughness:.8}),objets={};
+function materiel(id){
+ if(objets[id])return objets[id];var g=new T.Group();
+ (EXBY[id].x||[]).forEach(function(l){var pts=l.trim().split(/\s+/).map(function(s){var a=s.split(',');return p3([+a[0],+a[1]])});
+  for(var i=1;i<pts.length;i++){var d=pts[i].clone().sub(pts[i-1]),m=new T.Mesh(new T.CylinderGeometry(.022,.022,d.length(),8),mat);m.position.copy(pts[i-1]).add(pts[i]).multiplyScalar(.5);m.position.z=-.16;m.quaternion.setFromUnitVectors(AY,d.normalize());g.add(m)}});
+ g.visible=false;sc.add(g);return objets[id]=g;
+}
 var boxes={};
 function box(id){
- if(boxes[id])return boxes[id];var po=POSTURES[id],b=new T.Box3();
- EXBY[id]._tl.segs.forEach(function(s){[s.a,s.b].forEach(function(P){apply(P,po);Object.keys(W).forEach(function(n){b.expandByPoint(W[n].p)})})});
+ if(boxes[id])return boxes[id];var o=info(id),b=new T.Box3();
+ EXBY[id]._tl.segs.forEach(function(s){[s.a,s.b].forEach(function(P){apply(P,o);Object.keys(W).forEach(function(n){b.expandByPoint(W[n].p)})})});
+ (EXBY[id].x||[]).forEach(function(l){l.trim().split(/\s+/).forEach(function(s){var a=s.split(',');b.expandByPoint(p3([+a[0],+a[1]]))})});
  return boxes[id]=b.expandByScalar(.13);
 }
 function draw(id,P,target){
- var po=POSTURES[id],bx=box(id),c=bx.getCenter(V(0,0)),sz=bx.getSize(V(0,0));
- apply(P,po);
+ var o=info(id),bx=box(id),c=bx.getCenter(V(0,0)),sz=bx.getSize(V(0,0)),mt=materiel(id);
+ apply(P,o);mt.visible=true;
  cam.aspect=1.2;cam.updateProjectionMatrix();
- var tn=Math.tan(cam.fov*Math.PI/360),dist=Math.max(sz.y/2/tn,sz.x/2/(tn*cam.aspect))*1.05+.2,yaw=po.front?0:.3;
- cam.position.set(c.x+Math.sin(yaw)*dist,c.y+dist*.14,c.z+Math.cos(yaw)*dist);cam.lookAt(c);sol.position.x=c.x;R.render(sc,cam);
+ var tn=Math.tan(cam.fov*Math.PI/360),dist=Math.max(sz.y/2/tn,sz.x/2/(tn*cam.aspect))*1.05+.2,yaw=o.front?0:.3;
+ cam.position.set(c.x+Math.sin(yaw)*dist,c.y+dist*.14,c.z+Math.cos(yaw)*dist);cam.lookAt(c);sol.position.x=c.x;R.render(sc,cam);mt.visible=false;
  var g=target.getContext('2d');g.clearRect(0,0,target.width,target.height);g.drawImage(cv,0,0,target.width,target.height);
 }
 return{draw:draw,images:Promise.all(images)};
@@ -101,8 +151,8 @@ return{draw:draw,images:Promise.all(images)};
 function tenue(ex){var K=ex._tl.K,best=K[0],max=-1;K.forEach(function(k){var d=0;k.forEach(function(p,j){d+=Math.hypot(p[0]-K[0][j][0],p[1]-K[0][j][1])});if(d>max){max=d;best=k}});return best}
 function monte(svg){
  var id=svg.dataset.id,ex=EXBY[id];
- if(svg.__p3d||!POSTURES[id]||!ex||!ex._tl)return;
- var r=svg.getBoundingClientRect();if(r.width<8||r.height<8)return;
+ if(svg.__p3d||EXCLUS[id]||!ex||!ex.mo||!ex._tl||!ex._view)return;
+ var r=svg.getBoundingClientRect();if(r.width<8||r.height<8||r.top>(window.innerHeight||800)+500||r.bottom<-500)return;
  if(state!==2){load();return}
  var live=!!svg.closest('.fig')&&!MO_REDUCED,c=document.createElement('canvas'),dpr=Math.min(2,window.devicePixelRatio||1);
  c.className='p3d';c.setAttribute('aria-hidden','true');
@@ -119,6 +169,8 @@ function plusTard(){if(!attente){attente=true;requestAnimationFrame(function(){a
 var avant=moApply;
 moApply=function(svg,P){avant(svg,P);var c=svg.__p3d;if(c&&c.dataset.live&&c.isConnected)engine.draw(svg.dataset.id,P,c)};
 var st=document.createElement('style');st.textContent='.fig:has(canvas.p3d) .sdleg{display:none}';document.head.appendChild(st);
+addEventListener('scroll',plusTard,{passive:true,capture:true});
+window.perso3d={moteur:function(){return engine},charger:load,tenue:tenue};
 new MutationObserver(plusTard).observe(document.body,{childList:true,subtree:true});
 plusTard();
 })();
