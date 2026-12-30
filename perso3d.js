@@ -4,10 +4,18 @@
 var EXCLUS={};
 /* dessinées « de face » au départ mais dont la posture tenue se lit de profil */
 /* 1 = le regard suit la tête de la posture tenue ; -1 = à l’opposé (couché sur le dos) */
-var PROFIL={malasana:1,uttana:1,yogamudra:1,supta_vira:-1};
+var PROFIL={malasana:1,uttana:1,yogamudra:1,supta_vira:-1,mob_fente:1,mob_flechisseur:1};
 /* buste penché en avant : le visage regarde du côté où part la tête */
 var CHARNIERE={ch_rdl:1,wu_gm:1,ch_gm:1};
-EXCLUS={kurma:1,supta_kurma:1};
+/* exercices qui n’avaient qu’un dessin fixe : mouvement repris d’un exercice identique, ou ajouté */
+(function(){
+function anime(id,mo,x,s){var e=EXBY[id];if(!e)return;e.mo=mo;e.step=(s&&s.step)||2;e.hold=(s&&s.hold)||1.4;if(x)e.x=x;delete e._tl}
+[['mob_mollet','st_mollet'],['mob_fig4','st_fessier'],['mob_enfant','balasana'],['mob_flechisseur','mob_fente'],['mob_ischio','supta']].forEach(function(p){var s=EXBY[p[1]];if(s)anime(p[0],s.mo,s.x,s)});
+anime('mob_ouverture',['16,84 26,84 62,86 36,86 46,88 36,86 46,88 84,72 98,88 86,68 102,82','16,84 26,84 62,86 36,86 46,88 38,66 26,52 84,72 98,88 86,68 102,82']);
+/* tortues : positions simplifiées, lisibles par le personnage */
+anime('kurma',['40,48 40,58 40,86 48,74 56,84 48,74 56,84 64,82 92,90 64,82 92,90','74,86 64,84 38,86 66,90 52,91 66,90 52,91 62,76 88,90 62,76 88,90']);
+anime('supta_kurma',['74,86 64,84 38,86 66,90 52,91 66,90 52,91 62,76 88,90 62,76 88,90','76,86 64,84 40,86 56,90 44,90 56,90 44,90 64,64 82,76 66,66 78,74']);
+})();
 var THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js';
 var state=0,engine=null;
 function charge(src,ok){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){state=-1};document.head.appendChild(s)}
