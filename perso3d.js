@@ -39,6 +39,70 @@ var SUR=(function(){
   kurma:{tour:.55,haut:.55,cles:[assis,tortue]},
   supta_kurma:{tour:.55,haut:.55,cles:[tortue,endormie]}};
 })();
+/* corrections issues du contrôle de tous les mouvements face à leur consigne.
+   Repère du personnage : il regarde vers z, sa gauche (G) est en +x. tour = angle de vue (-1,3 : de profil) */
+(function(){
+function miroir(v){return[-v[0],v[1],v[2]]}
+var SYM={bras:1,avant:1,cuisse:1,jambe:1,pied:1};
+function P(base,chg){var o={},k;for(k in base)o[k]=base[k];for(k in chg){if(SYM[k]){o[k+'G']=chg[k];o[k+'D']=miroir(chg[k])}else o[k]=chg[k]}return o}
+var debout=P({},{dos:[0,1,0],ventre:[0,0,1],buste:[0,1,0],poitrine:[0,0,1],tete:[0,1,0],visage:[0,0,1],bras:[.15,-1,0],avant:[.08,-1,.05],cuisse:[.04,-1,0],jambe:[0,-1,0],pied:[.1,-.05,1]});
+var couche=P(debout,{dos:[0,0,-1],ventre:[0,1,0],buste:[0,0,-1],poitrine:[0,1,0],tete:[0,0,-1],visage:[0,1,0],bras:[.2,0,1],avant:[.05,0,1],cuisse:[.05,0,1],jambe:[0,0,1],pied:[.2,1,.2]});
+var cote=P({},{dos:[-1,0,0],ventre:[0,0,1],buste:[-1,0,0],poitrine:[0,0,1],tete:[-1,.05,0],visage:[0,0,1]});
+cote=P(cote,{cuisseG:[.2,-.22,1],jambeG:[1,0,-.1],piedG:[0,0,1],cuisseD:[.2,0,1],jambeD:[1,0,-.1],piedD:[0,0,1],brasD:[0,-.08,1],avantD:[0,0,1],brasG:[0,-.55,.84],avantG:[0,-.55,.84]});
+function deux(a,b,tour,haut,x){var s={cles:[a,b],tour:tour,haut:haut};for(var k in x)s[k]=x[k];return s}
+function cycle(c,tour,haut){return{cles:c.concat([c[0]]),tour:tour,haut:haut,boucle:c.length*2}}
+function add(id,s){if(EXBY[id])SUR[id]=s}
+add('tada',deux(debout,P(debout,{bras:[.3,-.85,.4],avant:[-.75,.45,.5]}),.3,.14));
+var curl=P(debout,{avant:[.05,.92,.4]});
+add('br_curl',deux(P(debout,{avant:[.05,-1,.1]}),curl,-1.1,.14));
+var serv=P(debout,{avant:[-.05,0,1]});add('br_serv',deux(serv,serv,-1.1,.14));
+var dA=P(debout,{bras:[.1,-.85,-.5],avant:[0,-1,.05],cuisse:[.12,-.15,1],jambe:[0,-1,.25],pied:[.1,0,1]});
+var dB=P(dA,{dos:[0,1,.1],bras:[.15,-.15,-1],avant:[0,-1,.1],cuisse:[.12,.15,1],jambe:[0,-1,.2]});
+add('dips',deux(dA,dB,-1.3,.2,{chaise:'mains'}));
+var talons=P(debout,{cuisse:[.1,-.2,1],jambe:[0,-.05,-1],pied:[0,-1,-.1]});
+var vira=P(talons,{bras:[.15,-1,.2],avant:[0,-.5,.85]});add('virasana',deux(vira,vira,-.6,.25));
+var plat=P(couche,{bras:[.18,0,1],avant:[.02,0,1]});
+add('hala',{tour:-1.45,haut:.2,cles:[plat,P(plat,{cuisse:[.05,1,.1],jambe:[0,1,.1],pied:[0,.2,1]}),P(plat,{dos:[0,-1,.1],ventre:[0,-.1,-1],buste:[0,-1,.15],poitrine:[0,-.15,-1],cuisse:[.06,-.45,-.9],jambe:[0,-.45,-.9],pied:[0,-.9,.45]})]});
+add('matsyasana',deux(plat,P(plat,{dos:[0,.3,-.95],ventre:[0,.95,.3],buste:[0,-.2,-1],poitrine:[0,1,-.2],tete:[0,-.75,-.65],visage:[0,.65,-.75],bras:[.2,-.55,.8],avant:[0,0,1]}),-1.3,.3));
+var mala=P(debout,{dos:[0,.92,.4],ventre:[0,-.4,.92],buste:[0,.95,.3],poitrine:[0,-.3,.95],bras:[.35,-.8,.45],avant:[-.7,.45,.55],cuisse:[.55,.1,.83],jambe:[-.22,-.9,-.38],pied:[.4,0,.9]});
+add('malasana',deux(debout,mala,-.55,.25));
+var bassin={bras:[.1,1,.05],avant:[-.1,1,.05]};
+add('hanuman',deux(P(P(debout,bassin),{cuisseD:[0,0,1],jambeD:[0,-1,0],cuisseG:[0,-.8,-.6],jambeG:[0,-.1,-1],piedG:[0,-1,0]}),P(P(debout,bassin),{cuisseD:[0,-.05,1],jambeD:[0,-.02,1],piedD:[0,1,.1],cuisseG:[0,-.05,-1],jambeG:[0,-.02,-1],piedG:[0,-1,0]}),-1.35,.18));
+var accroupi=P(mala,{dos:[0,.7,.7],ventre:[0,-.7,.7],buste:[0,.6,.8],poitrine:[0,-.8,.6],bras:[.1,-1,.15],avant:[0,-1,.05]});
+var luciole=P(accroupi,{dos:[0,.55,.83],ventre:[0,-.83,.55],buste:[0,.4,.92],poitrine:[0,-.92,.4],visage:[0,0,1],cuisse:[.42,.2,.88],jambe:[.3,.18,.94],pied:[0,1,.3]});
+add('tittibha',deux(accroupi,luciole,-.85,.25));
+add('bhujapida',deux(accroupi,P(luciole,{cuisse:[.6,.15,.79],jambe:[-.8,0,.6],pied:[-1,0,.2]}),-.45,.3));
+var appui=P(debout,{dos:[0,.12,1],ventre:[0,-1,.12],buste:[0,.05,1],poitrine:[0,-1,.05],tete:[0,.5,.87],visage:[0,-.3,.95],bras:[.45,-.35,-.82],avant:[0,-1,.12]});
+var huit=P(appui,{cuisseG:[-.93,0,.35],jambeG:[-1,0,0],piedG:[-1,0,0],cuisseD:[-.75,.05,.65],jambeD:[-1,-.04,-.05],piedD:[-1,0,0]});
+add('astavakra',deux(accroupi,huit,.45,.35));
+add('dvipada_kound',deux(accroupi,P(huit,{cuisseG:[-.88,.05,.47],jambeG:[-1,.1,0]}),.3,.3));
+add('eka_kound',deux(accroupi,P(appui,{cuisseD:[-.6,0,.8],jambeD:[-.5,0,.87],piedD:[0,1,.2],cuisseG:[.05,0,-1],jambeG:[0,.05,-1],piedG:[0,-.3,-1]}),-.9,.3));
+add('bhairava',deux(plat,P(plat,{dos:[0,.2,-1],buste:[0,.35,-.94],poitrine:[0,.94,.35],cuisseD:[-.4,.6,-.7],jambeD:[.75,-.05,-.66],piedD:[1,0,0]}),-1.2,.4));
+var sceau=P(debout,{cuisse:[.85,-.05,.5],jambe:[-.85,-.05,-.5],pied:[-.5,0,.87],bras:[.3,-.95,0],avant:[.1,-.7,.7]});
+add('mulabandha',deux(sceau,P(sceau,{bras:[.4,-.75,-.53],avant:[-.75,-.2,-.63]}),.5,.35));
+var pg=P(debout,{cuisseD:[-.3,-.3,.9],jambeD:[.9,-.05,-.3],piedD:[1,0,0],cuisseG:[.05,-.3,-.95],jambeG:[0,-.03,-1],piedG:[0,-1,0]});
+add('rajakapota',deux(P(pg,{bras:[.15,-1,.25],avant:[0,-1,.2]}),P(pg,{jambeG:[0,1,.05],piedG:[0,0,1],dos:[0,1,-.12],buste:[0,.85,-.52],poitrine:[0,.52,.85],tete:[0,.45,-.9],visage:[0,.9,.45],bras:[.28,.8,-.53],avant:[-.3,-.45,-.84]}),-1.15,.18));
+function penche(x){return P(debout,{dos:[x*.18,1,0],buste:[x*.55,.83,0],tete:[x*.6,.8,0],brasG:[x*.75+.18,.9,0],avantG:[x*.85-.08,.9,0],brasD:[x*.75-.18,.9,0],avantD:[x*.85+.08,.9,0]})}
+add('mob_lateral',cycle([penche(0),penche(1),penche(0),penche(-1)],0,.14));
+function ouvre(f,v,a,x){return P(cote,Object.assign({poitrine:f,visage:v,brasG:a,avantG:a},x||{}))}
+add('mac_bras_couche',cycle([ouvre([0,0,1],[0,0,1],[0,-.4,.9]),ouvre([0,.5,.85],[-.3,.4,.85],[-1,.2,.15]),ouvre([0,1,.1],[0,.75,-.65],[0,-.1,-1]),ouvre([0,.6,.8],[.3,.5,.8],[.9,.45,-.1])],.25,.75));
+function genou(c,j){return P(cote,{cuisseG:c,jambeG:j,brasG:[.25,-.5,.83],avantG:[0,-.6,.8]})}
+add('mac_hanche_couche',cycle([genou([.2,-.2,1],[1,0,-.1]),genou([-.15,.35,.92],[1,-.1,-.2]),genou([.3,.9,.3],[.95,-.3,0]),genou([.85,.3,-.4],[1,-.05,-.1])],.35,.55));
+var pec=P(cote,{brasD:[-1,0,.1],avantD:[-1,0,.1],brasG:[0,-.55,.84],avantG:[-.2,-.5,.84]});
+add('am_pec',deux(P(pec,{poitrine:[0,.85,.53],visage:[0,.6,.8],brasG:[0,.3,.95],avantG:[-.3,.3,.9]}),P(pec,{poitrine:[0,-.75,.66],visage:[0,-.5,.87],brasG:[0,-.95,.3],avantG:[-.2,-.95,.25]}),.25,.75));
+var pA=P(debout,{dos:[0,-.75,.66],ventre:[0,-.66,-.75],buste:[0,-.75,.66],poitrine:[0,-.66,-.75],tete:[0,-.9,.43],visage:[0,-.43,-.9],bras:[.1,-.98,.2],avant:[0,-.98,.2],cuisse:[.08,-.3,-.95],jambe:[0,-.3,-.95],pied:[0,-1,.2]});
+add('pv_pike_s',deux(pA,P(pA,{dos:[0,-.9,.44],ventre:[0,-.44,-.9],buste:[0,-.9,.44],poitrine:[0,-.44,-.9],bras:[.4,-.45,.8],avant:[-.1,-.9,-.4]}),-1.4,.16,{chaise:'pieds'}));
+function banane(a){var c=Math.cos(a),s=Math.sin(a);function r(v){return[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]}
+ return P(couche,{dos:r([0,.3,-.95]),ventre:r([0,.95,.3]),buste:r([0,.45,-.89]),poitrine:r([0,.89,.45]),tete:r([0,.6,-.8]),visage:r([0,.8,.6]),bras:r([.15,.35,-.93]),avant:r([.05,.35,-.94]),cuisse:r([.04,.3,.95]),jambe:r([0,.3,.95])})}
+add('ab_creux',deux(plat,banane(0),-1.35,.3));
+add('ab_rock',{cles:[banane(-.18),banane(.18),banane(-.18)],tour:-1.35,haut:.3,boucle:3});
+var croix=P(couche,{bras:[1,0,0],avant:[1,0,0],cuisse:[.04,1,0],jambe:[0,1,0],pied:[0,0,-1]});
+function glace(x){var y=1-Math.abs(x)*.55;return P(croix,{cuisseG:[x+.04,y,0],jambeG:[x,y,0],cuisseD:[x-.04,y,0],jambeD:[x,y,0]})}
+add('ar_essuie',cycle([glace(0),glace(.9),glace(0),glace(-.9)],.2,1));
+})();
+/* exercices du haut du corps faits assis : les jambes gardent la position demandée par la consigne */
+var ASSIS={dirga:'tailleur',mc_bande_ouvrir:'tailleur',mc_bande_haut:'tailleur',mc_bande_rot:'tailleur',am_nuque:'tailleur',am_bras:'tailleur',mc_assis_tete_ball:'talons',mc_assis_torse_ball:'talons',am_mollet:'devant',am_cuisse_arriere:'devant',mc_bande_tete:'chaise'};
+var JAMBES={tailleur:[[.75,-.1,.65],[-.95,-.05,.25],[-.55,0,.83]],talons:[[.1,-.2,1],[0,-.05,-1],[0,-1,-.1]],devant:[[.14,-.06,1],[0,-.02,1],[0,1,.2]],chaise:[[.12,0,1],[0,-1,0],[.1,0,1]]};
 var THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js';
 var state=0,engine=null;
 function charge(src,ok){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){state=-1};document.head.appendChild(s)}
@@ -91,12 +155,13 @@ var NOM={ua:0,fa:0,th:0,sh:0};
 var infos={};
 /* une fois par exercice : de face ou de profil, sens du regard, et quel membre du dessin est le gauche */
 function info(id){
- if(infos[id])return infos[id];if(SUR[id])return infos[id]={sur:SUR[id],ex:EXBY[id]};var ex=EXBY[id],K=ex._tl.K,f=ex._view==='face'&&!PROFIL[id],c=(PROFIL[id]||CHARNIERE[id])?((function(P){return(P[0][0]<P[2][0]?-1:1)*(PROFIL[id]||1)})(tenue(ex))):(ex._face||1),o={front:f,c:c};
+ if(infos[id])return infos[id];if(SUR[id])return infos[id]={sur:SUR[id],ex:EXBY[id],chaise:SUR[id].chaise};var ex=EXBY[id],K=ex._tl.K,f=ex._view==='face'&&!PROFIL[id],c=(PROFIL[id]||CHARNIERE[id])?((function(P){return(P[0][0]<P[2][0]?-1:1)*(PROFIL[id]||1)})(tenue(ex))):(ex._face||1),o={front:f,c:c};
  if(f){var da=0,dl=0;K.forEach(function(P){var v=P.map(p3),u=v[1].clone().sub(v[2]).normalize(),g=V(u.y,-u.x);da+=v[4].clone().add(v[3]).sub(v[6]).sub(v[5]).dot(g);dl+=v[8].clone().add(v[7]).sub(v[10]).sub(v[9]).dot(g)});
   o.bras=da>=0?{Left:[3,4],Right:[5,6]}:{Left:[5,6],Right:[3,4]};o.jambes=dl>=0?{Left:[7,8],Right:[9,10]}:{Left:[9,10],Right:[7,8]}}
  else{var P=tenue(ex),v=P.map(p3),u=v[1].clone().sub(v[2]),n=nrm(sub(P[2],P[1])),fw=V(c*n[1],c*n[0]),procheG=u.clone().cross(fw).z>0;
   var a=[3,4],b=[5,6],j=ex._swapL?[9,10]:[7,8],k=ex._swapL?[7,8]:[9,10];
   o.bras=procheG?{Left:a,Right:b}:{Left:b,Right:a};o.jambes=procheG?{Left:j,Right:k}:{Left:k,Right:j};o.proche=procheG?'Left':'Right'}
+ if(ASSIS[id]){o.assis=JAMBES[ASSIS[id]];if(ASSIS[id]==='chaise')o.chaise='assise'}
  return infos[id]=o;
 }
 function solve(P,o){
@@ -130,6 +195,8 @@ function solve(P,o){
   if(o.front){var ga=Math.atan2(tib.y,tib.x)+Math.PI/2;rot[n+'Foot']=tib.y<-.55?new T.Quaternion():rz(ga)}
   else{var pd=pied2d(P[l[0]],P[l[1]],c),tx=pd[1][0]-pd[0][0],ty=-(pd[1][1]-pd[0][1]);rot[n+'Foot']=rz(Math.atan2(ty,tx)-Math.atan2(0,c)).multiply(new T.Quaternion().setFromAxisAngle(AY,c*Math.PI/2))}
  });
+ if(o.assis)['Left','Right'].forEach(function(n){var m=n==='Left'?1:-1,d=o.assis.map(function(a){return V(a[0]*m,a[1],a[2]).normalize()});
+  rot[n+'UpLeg']=swing(DOWN,d[0]);rot[n+'Leg']=swing(DOWN.clone().applyQuaternion(rot[n+'UpLeg']),d[1]).multiply(rot[n+'UpLeg']);rot[n+'Foot']=basis(d[1].clone().negate(),d[2])});
  return{rot:rot,v:v};
 }
 /* postures réglées directement en 3D (d’après les consignes de l’exercice et des références de la posture).
@@ -138,7 +205,7 @@ function avancement(ex,P){var K=ex._tl.K,A=K[0],B=tenue(ex),n=0,d=0;A.forEach(fu
 function melange(cles,k){var n=cles.length-1,i=Math.min(n-1,Math.floor(k*n)),u=k*n-i,a=cles[i],b=cles[i+1],o={};
  Object.keys(a).forEach(function(c){o[c]=V(a[c][0],a[c][1],a[c][2]).normalize().lerp(V(b[c][0],b[c][1],b[c][2]).normalize(),u).normalize()});return o}
 function solve3(P,o){
- var m=melange(o.sur.cles,avancement(o.ex,P)),rot={};
+ var m=melange(o.sur.cles,o.sur.boucle?o.temps:avancement(o.ex,P)),rot={};
  rot.Hips=rot.Spine=basis(m.dos,m.ventre);
  var chest=basis(m.buste,m.poitrine);rot.Spine1=rot.Hips.clone().slerp(chest,.6);rot.Spine2=rot.LeftShoulder=rot.RightShoulder=chest;
  var head=basis(m.tete,m.visage);rot.Neck=chest.clone().slerp(head,.5);rot.Head=head;
@@ -175,23 +242,29 @@ sol.material.color.set(0xD8CFC2);sol.material.transparent=true;sol.material.opac
 var mat=new T.MeshStandardMaterial({color:0x9a8f80,roughness:.8}),objets={};
 function materiel(id){
  if(objets[id])return objets[id];var g=new T.Group();
- (EXBY[id].x||[]).forEach(function(l){var pts=l.trim().split(/\s+/).map(function(s){var a=s.split(',');return p3([+a[0],+a[1]])});
+ (info(id).chaise?[]:EXBY[id].x||[]).forEach(function(l){var pts=l.trim().split(/\s+/).map(function(s){var a=s.split(',');return p3([+a[0],+a[1]])});
   for(var i=1;i<pts.length;i++){var d=pts[i].clone().sub(pts[i-1]),m=new T.Mesh(new T.CylinderGeometry(.022,.022,d.length(),8),mat);m.position.copy(pts[i-1]).add(pts[i]).multiplyScalar(.5);m.position.z=-.16;m.quaternion.setFromUnitVectors(AY,d.normalize());g.add(m)}});
+ var o=info(id);
+ if(o.chaise){var t=o.temps;o.temps=0;apply(EXBY[id]._tl.K[0],o);o.temps=t;var n=o.chaise==='mains'?['LeftHand','RightHand']:o.chaise==='pieds'?['LeftFoot','RightFoot']:['Hips'],c=W[n[0]].p.clone().add(W[n[n.length-1]].p).multiplyScalar(.5),h=c.y-(o.chaise==='assise'?.12:.04),
+   bloc=function(w,hh,d,x,y,z){var m=new T.Mesh(new T.BoxGeometry(w,hh,d),mat);m.position.set(x,y,z);g.add(m)},z=c.z-(o.chaise==='mains'?.12:o.chaise==='pieds'?.1:0);
+  bloc(.55,.05,.4,c.x,h-.025,z);[-1,1].forEach(function(a){[-1,1].forEach(function(b){bloc(.045,h,.045,c.x+a*.24,h/2,z+b*.17)})})}
  g.visible=false;sc.add(g);return objets[id]=g;
 }
 var boxes={};
 function box(id){
  if(boxes[id])return boxes[id];var o=info(id),b=new T.Box3();
- var vus=[];EXBY[id]._tl.segs.forEach(function(s){(o.sur?[0,.25,.5,.75,1]:[0,1]).forEach(function(u){vus.push(s.a.map(function(a,i){return[a[0]+(s.b[i][0]-a[0])*u,a[1]+(s.b[i][1]-a[1])*u]}))})});
- vus.forEach(function(P){apply(P,o);Object.keys(W).forEach(function(n){b.expandByPoint(W[n].p)})});
+ var vus=[];EXBY[id]._tl.segs.forEach(function(s){(o.sur?[0,.25,.5,.75,1]:[0,1]).forEach(function(u){o.temps=u;vus.push(s.a.map(function(a,i){return[a[0]+(s.b[i][0]-a[0])*u,a[1]+(s.b[i][1]-a[1])*u]}))})});
+ vus.forEach(function(P,i){o.temps=(i%5)/4;apply(P,o);Object.keys(W).forEach(function(n){b.expandByPoint(W[n].p)})});
  (EXBY[id].x||[]).forEach(function(l){l.trim().split(/\s+/).forEach(function(s){var a=s.split(',');b.expandByPoint(p3([+a[0],+a[1]]))})});
  return boxes[id]=b.expandByScalar(.13);
 }
 function draw(id,P,target){
- var o=info(id),bx=box(id),c=bx.getCenter(V(0,0)),sz=bx.getSize(V(0,0)),mt=materiel(id);
+ var o=info(id),mt=materiel(id),bx=box(id),c=bx.getCenter(V(0,0)),sz=bx.getSize(V(0,0));
+ if(o.sur){var ya=o.sur.tour,large=Math.abs(Math.cos(ya))*sz.x+Math.abs(Math.sin(ya))*sz.z;sz.y=Math.max(sz.y,(Math.abs(Math.sin(ya))*sz.x+Math.abs(Math.cos(ya))*sz.z)*o.sur.haut);sz.x=large}
+ o.temps=target.dataset.live?(performance.now()/1000/(o.sur&&o.sur.boucle||1))%1:.25;
  apply(P,o);mt.visible=true;
  cam.aspect=1.2;cam.updateProjectionMatrix();
- var tn=Math.tan(cam.fov*Math.PI/360),dist=Math.max(sz.y/2/tn,sz.x/2/(tn*cam.aspect))*1.05+.2,yaw=o.sur?o.sur.tour:o.front?0:.3,haut=o.sur?o.sur.haut:.14;
+ var tn=Math.tan(cam.fov*Math.PI/360),dist=Math.max(sz.y/2/tn,sz.x/2/(tn*cam.aspect))*1.05+.2,yaw=o.sur?o.sur.tour:o.assis?.6:o.front?0:.3,haut=o.sur?o.sur.haut:o.assis?.3:.14;
  cam.position.set(c.x+Math.sin(yaw)*dist,c.y+dist*haut,c.z+Math.cos(yaw)*dist);cam.lookAt(c);sol.position.x=c.x;R.render(sc,cam);mt.visible=false;
  var g=target.getContext('2d');g.clearRect(0,0,target.width,target.height);g.drawImage(cv,0,0,target.width,target.height);
 }
