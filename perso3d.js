@@ -16,6 +16,29 @@ anime('mob_ouverture',['16,84 26,84 62,86 36,86 46,88 36,86 46,88 84,72 98,88 86
 anime('kurma',['40,48 40,58 40,86 48,74 56,84 48,74 56,84 64,82 92,90 64,82 92,90','74,86 64,84 38,86 66,90 52,91 66,90 52,91 62,76 88,90 62,76 88,90']);
 anime('supta_kurma',['74,86 64,84 38,86 66,90 52,91 66,90 52,91 62,76 88,90 62,76 88,90','76,86 64,84 40,86 56,90 44,90 56,90 44,90 64,64 82,76 66,66 78,74']);
 })();
+var SUR=(function(){
+ /* allongé sur le côté droit, tête à gauche : le bras du dessus (gauche) s’ouvre comme un livre */
+ var cote={dos:[-1,0,0],ventre:[0,0,1],buste:[-1,0,0],tete:[-1,.05,0],
+  cuisseG:[.2,-.22,1],jambeG:[1,0,-.1],piedG:[0,0,1],cuisseD:[.2,0,1],jambeD:[1,0,-.1],piedD:[0,0,1],
+  brasD:[0,-.08,1],avantD:[0,0,1]};
+ function ouvre(poitrine,visage,bras){var o={poitrine:poitrine,visage:visage,brasG:bras,avantG:bras},n;for(n in cote)o[n]=cote[n];return o}
+ /* tortue : assis face à nous, jambes écartées */
+ var assis={dos:[0,1,.05],ventre:[0,0,1],buste:[0,1,.05],poitrine:[0,0,1],tete:[0,1,.05],visage:[0,0,1],
+  brasG:[.35,-.9,.2],avantG:[.15,-.55,.8],cuisseG:[.6,.2,.75],jambeG:[.45,-.3,.85],piedG:[.3,.5,.8],
+  brasD:[-.35,-.9,.2],avantD:[-.15,-.55,.8],cuisseD:[-.6,.2,.75],jambeD:[-.45,-.3,.85],piedD:[-.3,.5,.8]};
+ /* buste au sol, bras passés sous les genoux et étirés en arrière */
+ var tortue={dos:[0,.18,1],ventre:[0,-1,.18],buste:[0,-.05,1],poitrine:[0,-1,-.05],tete:[0,.45,.9],visage:[0,-.6,.8],
+  brasG:[1,-.12,-.1],avantG:[.55,-.08,-.83],cuisseG:[.68,.3,.68],jambeG:[.2,-.38,.9],piedG:[.2,.8,.55],
+  brasD:[-1,-.12,-.1],avantD:[-.55,-.08,-.83],cuisseD:[-.68,.3,.68],jambeD:[-.2,-.38,.9],piedD:[-.2,.8,.55]};
+ /* chevilles croisées derrière la tête, mains jointes dans le dos */
+ var endormie={dos:[0,.05,1],ventre:[0,-1,.05],buste:[0,-.1,1],poitrine:[0,-1,-.1],tete:[0,-.15,1],visage:[0,-1,-.15],
+  brasG:[.75,.1,-.65],avantG:[-.85,.35,-.4],cuisseG:[.55,.42,.73],jambeG:[-.55,-.05,.84],piedG:[-1,.1,0],
+  brasD:[-.75,.1,-.65],avantD:[.85,.35,-.4],cuisseD:[-.55,.36,.75],jambeD:[.55,-.12,.83],piedD:[1,.1,0]};
+ return{
+  mob_ouverture:{tour:.25,haut:.75,cles:[ouvre([0,0,1],[0,0,1],[0,-.55,.84]),ouvre([0,.7,.7],[0,.75,.66],[0,1,.1]),ouvre([0,1,.1],[0,.75,-.65],[0,-.3,-.95])]},
+  kurma:{tour:.55,haut:.55,cles:[assis,tortue]},
+  supta_kurma:{tour:.55,haut:.55,cles:[tortue,endormie]}};
+})();
 var THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js';
 var state=0,engine=null;
 function charge(src,ok){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){state=-1};document.head.appendChild(s)}
@@ -68,7 +91,7 @@ var NOM={ua:0,fa:0,th:0,sh:0};
 var infos={};
 /* une fois par exercice : de face ou de profil, sens du regard, et quel membre du dessin est le gauche */
 function info(id){
- if(infos[id])return infos[id];var ex=EXBY[id],K=ex._tl.K,f=ex._view==='face'&&!PROFIL[id],c=(PROFIL[id]||CHARNIERE[id])?((function(P){return(P[0][0]<P[2][0]?-1:1)*(PROFIL[id]||1)})(tenue(ex))):(ex._face||1),o={front:f,c:c};
+ if(infos[id])return infos[id];if(SUR[id])return infos[id]={sur:SUR[id],ex:EXBY[id]};var ex=EXBY[id],K=ex._tl.K,f=ex._view==='face'&&!PROFIL[id],c=(PROFIL[id]||CHARNIERE[id])?((function(P){return(P[0][0]<P[2][0]?-1:1)*(PROFIL[id]||1)})(tenue(ex))):(ex._face||1),o={front:f,c:c};
  if(f){var da=0,dl=0;K.forEach(function(P){var v=P.map(p3),u=v[1].clone().sub(v[2]).normalize(),g=V(u.y,-u.x);da+=v[4].clone().add(v[3]).sub(v[6]).sub(v[5]).dot(g);dl+=v[8].clone().add(v[7]).sub(v[10]).sub(v[9]).dot(g)});
   o.bras=da>=0?{Left:[3,4],Right:[5,6]}:{Left:[5,6],Right:[3,4]};o.jambes=dl>=0?{Left:[7,8],Right:[9,10]}:{Left:[9,10],Right:[7,8]}}
  else{var P=tenue(ex),v=P.map(p3),u=v[1].clone().sub(v[2]),n=nrm(sub(P[2],P[1])),fw=V(c*n[1],c*n[0]),procheG=u.clone().cross(fw).z>0;
@@ -109,9 +132,27 @@ function solve(P,o){
  });
  return{rot:rot,v:v};
 }
+/* postures réglées directement en 3D (d’après les consignes de l’exercice et des références de la posture).
+   x = vers la droite de l’écran, y = vers le haut, z = vers nous ; G = côté gauche du personnage, D = droit */
+function avancement(ex,P){var K=ex._tl.K,A=K[0],B=tenue(ex),n=0,d=0;A.forEach(function(a,i){var x=B[i][0]-a[0],y=B[i][1]-a[1];n+=(P[i][0]-a[0])*x+(P[i][1]-a[1])*y;d+=x*x+y*y});return d?Math.max(0,Math.min(1,n/d)):1}
+function melange(cles,k){var n=cles.length-1,i=Math.min(n-1,Math.floor(k*n)),u=k*n-i,a=cles[i],b=cles[i+1],o={};
+ Object.keys(a).forEach(function(c){o[c]=V(a[c][0],a[c][1],a[c][2]).normalize().lerp(V(b[c][0],b[c][1],b[c][2]).normalize(),u).normalize()});return o}
+function solve3(P,o){
+ var m=melange(o.sur.cles,avancement(o.ex,P)),rot={};
+ rot.Hips=rot.Spine=basis(m.dos,m.ventre);
+ var chest=basis(m.buste,m.poitrine);rot.Spine1=rot.Hips.clone().slerp(chest,.6);rot.Spine2=rot.LeftShoulder=rot.RightShoulder=chest;
+ var head=basis(m.tete,m.visage);rot.Neck=chest.clone().slerp(head,.5);rot.Head=head;
+ function membre(nom,dir,base){return rot[nom]=swing(DOWN.clone().applyQuaternion(base),dir).multiply(base)}
+ [['Left','G'],['Right','D']].forEach(function(c){
+  var n=c[0],g=c[1],ua=membre(n+'Arm',m['bras'+g],chest);rot[n+'Hand']=membre(n+'ForeArm',m['avant'+g],ua);
+  var ul=membre(n+'UpLeg',m['cuisse'+g],rot.Hips);membre(n+'Leg',m['jambe'+g],ul);
+  rot[n+'Foot']=basis(m['jambe'+g].clone().negate(),m['pied'+g]);
+ });
+ return{rot:rot,v:[null,null,V(0,0,0)]};
+}
 var W={};
 function apply(P,o){
- var k=solve(P,o),rot=k.rot,restMid=by.LeftUpLeg.pos.clone().add(by.RightUpLeg.pos).multiplyScalar(.5),root=V(k.v[2].x,k.v[2].y,0);
+ var k=o.sur?solve3(P,o):solve(P,o),rot=k.rot,restMid=by.LeftUpLeg.pos.clone().add(by.RightUpLeg.pos).multiplyScalar(.5),root=V(k.v[2].x,k.v[2].y,0);
  W={};
  order.forEach(function(b){
   var par=b.p>=0?list[b.p]:null,Q=par&&W[par.n],n=b.n,q,p;
@@ -126,7 +167,7 @@ function apply(P,o){
  });
  /* le point le plus bas touche le sol, sauf si le dessin est en l’air (saut, barre, banc) */
  var min=1e9;['LeftHand','RightHand','LeftFoot','RightFoot','LeftToeBase','RightToeBase','LeftToe_End','RightToe_End','LeftLeg','RightLeg','Hips','LeftForeArm','RightForeArm','LeftArm','RightArm','Spine1','Spine2','Head','HeadTop_End'].forEach(function(n){if(W[n]){var r=/Hips|Spine|^Head$/.test(n)?.11:/Hand|Toe|Top/.test(n)?.025:.06;min=Math.min(min,W[n].p.y-r)}});
- var bas=Math.max.apply(null,P.map(function(p,i){return p[1]+(i===0?6:0)})),air=bas<86?(92-bas)/48:0;
+ var bas=Math.max.apply(null,P.map(function(p,i){return p[1]+(i===0?6:0)})),air=!o.sur&&bas<86?(92-bas)/48:0;
  order.forEach(function(b){var w=W[b.n];w.p.y+=air-min;b.bone.matrixWorld.compose(w.p,w.q,b.s.clone().multiplyScalar(S))});
 }
 sol.material.color.set(0xD8CFC2);sol.material.transparent=true;sol.material.opacity=.55;
@@ -141,7 +182,8 @@ function materiel(id){
 var boxes={};
 function box(id){
  if(boxes[id])return boxes[id];var o=info(id),b=new T.Box3();
- EXBY[id]._tl.segs.forEach(function(s){[s.a,s.b].forEach(function(P){apply(P,o);Object.keys(W).forEach(function(n){b.expandByPoint(W[n].p)})})});
+ var vus=[];EXBY[id]._tl.segs.forEach(function(s){(o.sur?[0,.25,.5,.75,1]:[0,1]).forEach(function(u){vus.push(s.a.map(function(a,i){return[a[0]+(s.b[i][0]-a[0])*u,a[1]+(s.b[i][1]-a[1])*u]}))})});
+ vus.forEach(function(P){apply(P,o);Object.keys(W).forEach(function(n){b.expandByPoint(W[n].p)})});
  (EXBY[id].x||[]).forEach(function(l){l.trim().split(/\s+/).forEach(function(s){var a=s.split(',');b.expandByPoint(p3([+a[0],+a[1]]))})});
  return boxes[id]=b.expandByScalar(.13);
 }
@@ -149,8 +191,8 @@ function draw(id,P,target){
  var o=info(id),bx=box(id),c=bx.getCenter(V(0,0)),sz=bx.getSize(V(0,0)),mt=materiel(id);
  apply(P,o);mt.visible=true;
  cam.aspect=1.2;cam.updateProjectionMatrix();
- var tn=Math.tan(cam.fov*Math.PI/360),dist=Math.max(sz.y/2/tn,sz.x/2/(tn*cam.aspect))*1.05+.2,yaw=o.front?0:.3;
- cam.position.set(c.x+Math.sin(yaw)*dist,c.y+dist*.14,c.z+Math.cos(yaw)*dist);cam.lookAt(c);sol.position.x=c.x;R.render(sc,cam);mt.visible=false;
+ var tn=Math.tan(cam.fov*Math.PI/360),dist=Math.max(sz.y/2/tn,sz.x/2/(tn*cam.aspect))*1.05+.2,yaw=o.sur?o.sur.tour:o.front?0:.3,haut=o.sur?o.sur.haut:.14;
+ cam.position.set(c.x+Math.sin(yaw)*dist,c.y+dist*haut,c.z+Math.cos(yaw)*dist);cam.lookAt(c);sol.position.x=c.x;R.render(sc,cam);mt.visible=false;
  var g=target.getContext('2d');g.clearRect(0,0,target.width,target.height);g.drawImage(cv,0,0,target.width,target.height);
 }
 return{draw:draw,images:Promise.all(images)};
