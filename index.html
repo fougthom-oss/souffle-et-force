@@ -6838,4 +6838,61 @@ body.v6-empty-bar .mbar{display:none}
   renderTab();
 })();
 </script>
+<style id="sf-deco-css">
+.sfd-top{position:relative;height:64px;flex:none;width:100%;max-width:680px;margin:0 auto 14px;border-radius:16px;overflow:hidden;grid-column:1/-1;box-shadow:0 8px 20px rgba(30,20,10,.10)}
+.sfd-top svg{position:absolute;inset:0;width:100%;height:100%}
+.h-grid>button{position:relative;overflow:hidden}
+.h-grid>button>.sfd-art{position:absolute;right:-16px;top:-10px;width:80px;height:80px;opacity:.16;pointer-events:none;margin:0;stroke:none}
+#medlist .card{position:relative;overflow:hidden}
+#medlist .card>.sfd-art{position:absolute;right:-14px;top:-8px;width:92px;height:92px;opacity:.13;pointer-events:none;margin:0;stroke:none}
+@media print{.sfd-top,.sfd-art{display:none!important}}
+</style>
+<script id="sf-deco-js">
+/* Motifs : bandeaux illustrés par rubrique et dessins sur les tuiles (même style que Multi Boost). Décor seulement. */
+(function(){
+ function g(w,d){return '<g fill="none" stroke="currentColor" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round">'+d+'</g>';}
+ function dot(x,y,r){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="currentColor" stroke="none"/>';}
+ var ART={
+  sport:dot(52,18,9)+g(9,'<path d="M50 34 44 58"/><path d="M48 38 68 48 82 36"/><path d="M48 38 28 42 20 58"/><path d="M44 58 62 68 58 90"/><path d="M44 58 32 76 12 80"/>'),
+  carte:g(9,'<path d="M16 50h68M24 30v40M76 30v40M12 40v20M88 40v20"/>'),
+  yoga:dot(50,18,10)+g(8,'<path d="M50 34v30"/><path d="M50 40C38 52 28 58 14 60"/><path d="M50 40c12 12 22 18 36 20"/><path d="M50 64 22 82h38"/><path d="M50 64 78 82H40"/>'),
+  mob:g(8,'<path d="M82 50a32 32 0 1 1-10-23"/><path d="M82 14v18H64"/>')+dot(50,50,10),
+  cours:g(8,'<path d="M10 82h20V62h20V42h20V22h20"/>'),
+  semaine:g(7,'<rect x="14" y="20" width="72" height="66" rx="10"/><path d="M14 40h72M32 10v18M68 10v18"/>')+dot(34,58,5)+dot(50,58,5)+dot(66,58,5),
+  biblio:g(8,'<rect x="14" y="14" width="30" height="30" rx="7"/><rect x="56" y="14" width="30" height="30" rx="7"/><rect x="14" y="56" width="30" height="30" rx="7"/><rect x="56" y="56" width="30" height="30" rx="7"/>'),
+  travail:g(8,'<path d="M24 90V14"/><path d="M24 18h54L64 36l14 18H24"/>'),
+  coh:g(8,'<path d="M12 36h46a13 13 0 1 0-13-13"/><path d="M12 54h64a13 13 0 1 1-13 13"/><path d="M12 72h26"/>'),
+  medit:g(7,'<path d="M50 78C36 66 36 38 50 18c14 20 14 48 0 60Z"/><path d="M50 78C28 80 14 66 10 44c18 0 34 10 40 34Z"/><path d="M50 78c22 2 36-12 40-34-18 0-34 10-40 34Z"/>'),
+  sons:g(8,'<path d="M38 74V22l44-10v52"/>')+dot(26,74,12)+dot(70,64,12),
+  suivi:g(10,'<path d="M14 86V56M38 86V36M62 86V48M86 86V16"/>'),
+  soleil:g(8,'<circle cx="50" cy="50" r="18"/><path d="M50 8v12M50 80v12M8 50h12M80 50h12M20 20l9 9M71 71l9 9M20 80l9-9M71 29l9-9"/>'),
+  coeur:g(8,'<path d="M50 84C24 66 12 52 12 36a19 19 0 0 1 38-6 19 19 0 0 1 38 6c0 16-12 30-38 48Z"/>'),
+  lune:g(8,'<path d="M78 66A36 36 0 0 1 40 12a36 36 0 1 0 38 54Z"/>')
+ };
+ var BLEU=['#1f2d5c','#c0262d'],VERT=['#0f4f46','#12a38c'],VIOLET=['#3b2a6b','#7a4fd0'],ACIER=['#1f4a6e','#2f7fb8'],OR=['#6e4b1c','#e08a1e'];
+ var TAB={seance:['carte',BLEU],sport:['sport',BLEU],yoga:['yoga',VERT],mobilite:['mob',OR],cours:['cours',OR],semaine:['semaine',ACIER],biblio:['biblio',ACIER],travail:['travail',VIOLET],coh:['coh',VIOLET],medit:['medit',ACIER],sons:['sons',VERT],suivi:['suivi',OR]};
+ var TUILE={yoga:['yoga','#0F9B85'],sport:['sport','#3B6CF6'],reveil:['soleil','#E39A0B'],coh:['coeur','#7C54E8'],soir:['lune','#5A7A9C'],cours:['cours','#D84A1F'],nuit:['sons','#44518F']};
+ function art(k,color){return '<svg class="sfd-art" viewBox="0 0 100 100" aria-hidden="true" style="color:'+color+'">'+ART[k]+'</svg>';}
+ function paint(){
+  var pane=document.getElementById('pane');if(!pane)return;
+  var tab=document.body.getAttribute('data-tab')||(typeof S!=='undefined'?S.tab:''),t=TAB[tab],old=pane.querySelector(':scope>.sfd-top');
+  if(old&&old.getAttribute('data-for')!==tab){old.remove();old=null;}
+  if(t&&!old){
+   var d=document.createElement('div');d.className='sfd-top';d.setAttribute('data-for',tab);d.setAttribute('aria-hidden','true');
+   d.style.background='linear-gradient(135deg,'+t[1][0]+','+t[1][1]+')';
+   d.innerHTML='<svg viewBox="0 0 360 64" preserveAspectRatio="xMaxYMid meet" style="color:#fff"><circle cx="310" cy="6" r="60" fill="#fff" opacity=".10"/><circle cx="40" cy="80" r="50" fill="#fff" opacity=".08"/><g transform="translate(290 6) scale(.52)">'+ART[t[0]]+'</g></svg>';
+   pane.insertBefore(d,pane.firstChild);
+  }
+  pane.querySelectorAll('.h-grid>button').forEach(function(b){
+   var u=TUILE[b.getAttribute('data-quick')];
+   if(u&&!b.querySelector(':scope>.sfd-art'))b.insertAdjacentHTML('beforeend',art(u[0],u[1]));
+  });
+  pane.querySelectorAll('#medlist .card').forEach(function(c){
+   if(!c.querySelector(':scope>.sfd-art'))c.insertAdjacentHTML('beforeend',art('medit','#7a4fd0'));
+  });
+ }
+ new MutationObserver(paint).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tab']});
+ paint();
+})();
+</script>
 </body></html>
