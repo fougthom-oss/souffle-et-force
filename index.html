@@ -6939,5 +6939,73 @@ body.v6-empty-bar .mbar{display:none}
  paint();
 })();
 </script>
+<script>
+/* Envoi des séances terminées vers Mon Cockpit (code collé une seule fois) */
+(function () {
+  var URL_ = 'https://mon-cockpit.foug-thom.workers.dev/api/seance', CODE = 'sf-cockpit-code', FILE = 'sf-cockpit-file';
+  function lire(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignoré */ } }
+  function texte(h) { var d = document.createElement('div'); d.innerHTML = h || ''; return d.textContent.trim(); }
+  function local(ms) { var d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); }
+  function etat(m) { var e = document.getElementById('ck-etat'); if (e) e.textContent = m; }
+  var encours = false;
+  function envoyer() {
+    var code = lire(CODE, ''), file = lire(FILE, []);
+    if (encours || !code || !file.length) return;
+    encours = true;
+    var s = file[0];
+    fetch(URL_, { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'application/json' }, body: JSON.stringify(s) })
+      .then(function (r) {
+        encours = false;
+        if (r.status === 401) { etat('Code refusé par le cockpit. Recopiez-le.'); return; }
+        if (r.ok || r.status === 400 || r.status === 413) { ecrire(FILE, lire(FILE, []).filter(function (x) { return x.id !== s.id; })); if (r.ok) etat('Séance envoyée au cockpit.'); envoyer(); }
+      })
+      .catch(function () { encours = false; });
+  }
+  var debut = 0, departSeance = startPlayer, finSeance = finish;
+  startPlayer = function () { debut = Date.now(); return departSeance.apply(this, arguments); };
+  finish = function () {
+    try {
+      var fin = Date.now(), ex = [], vus = {};
+      P.segs.forEach(function (g) {
+        var cle = g.ex.id + '|' + (g.side || '');
+        if (!vus[cle]) { vus[cle] = { name: g.ex.n + (g.side ? ' · ' + g.side.toLowerCase() : ''), n: 0, dur: g.dur, explain: texte(g.ex.c).slice(0, 500) }; ex.push(vus[cle]); }
+        vus[cle].n += 1;
+      });
+      var t0 = debut || fin - P.total * 1000, minutes = Math.max(1, Math.min(1439, Math.round((fin - t0) / 60000)));
+      var m = P.meta || {}, titre = 'Souffle et Force' + (m.n ? ' · ' + m.n : m.k ? ' · ' + m.k : '');
+      var file = lire(FILE, []);
+      file.push({ app: 'souffle', id: String(t0), start: local(t0), minutes: minutes, title: titre, note: '',
+        exercises: ex.map(function (e) { return { name: e.name, detail: (e.n > 1 ? e.n + ' × ' : '') + fmtDur(e.dur), explain: e.explain }; }) });
+      ecrire(FILE, file.slice(-30));
+    } catch (e) { /* le suivi de l'appli n'est pas touché */ }
+    var r = finSeance.apply(this, arguments);
+    envoyer();
+    return r;
+  };
+  function carte() {
+    var pane = document.getElementById('pane');
+    if (!pane || document.getElementById('ck-carte')) return;
+    var relie = !!lire(CODE, '');
+    var d = document.createElement('div');
+    d.className = 'card'; d.id = 'ck-carte';
+    d.innerHTML = '<p class="lbl">Mon Cockpit</p><p>' + (relie ? 'Relié : chaque séance terminée part toute seule.' : 'Collez ici le code de « Relier mes applis », une seule fois.') + '</p>' +
+      '<input id="ck-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code du cockpit" style="width:100%;font-size:16px;padding:10px;margin-bottom:8px">' +
+      '<button class="btn pri" id="ck-ok">' + (relie ? 'Changer le code' : 'Relier') + '</button><p class="note" id="ck-etat"></p>';
+    pane.appendChild(d);
+  }
+  var suivi = renderSuivi;
+  renderSuivi = function () { var r = suivi.apply(this, arguments); carte(); return r; };
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#ck-ok')) return;
+    var v = document.getElementById('ck-code').value.trim();
+    if (!/^[a-f0-9]{32}$/.test(v)) { etat('Ce code ne ressemble pas à celui du cockpit.'); return; }
+    ecrire(CODE, v); document.getElementById('ck-code').value = ''; etat('Code enregistré. La prochaine séance partira toute seule.'); envoyer();
+  });
+  window.addEventListener('online', envoyer);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) envoyer(); });
+  envoyer();
+})();
+</script>
 <script src="perso3d.js?v=6"></script>
 </body></html>
