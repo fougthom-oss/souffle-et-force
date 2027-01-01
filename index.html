@@ -6957,8 +6957,8 @@ body.v6-empty-bar .mbar{display:none}
     fetch(URL_, { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'application/json' }, body: JSON.stringify(s) })
       .then(function (r) {
         encours = false;
-        if (r.status === 401) { etat('Code refusé par le cockpit. Recopiez-le.'); return; }
-        if (r.ok || r.status === 400 || r.status === 413) { ecrire(FILE, lire(FILE, []).filter(function (x) { return x.id !== s.id; })); if (r.ok) etat('Séance envoyée au cockpit.'); envoyer(); }
+        if (r.status === 401) { etat('Code refusé par Vestiaire. Recopiez-le.'); return; }
+        if (r.ok || r.status === 400 || r.status === 413) { ecrire(FILE, lire(FILE, []).filter(function (x) { return x.id !== s.id; })); if (r.ok) etat('Séance envoyée à Vestiaire.'); envoyer(); }
       })
       .catch(function () { encours = false; });
   }
@@ -6989,8 +6989,8 @@ body.v6-empty-bar .mbar{display:none}
     var relie = !!lire(CODE, '');
     var d = document.createElement('div');
     d.className = 'card'; d.id = 'ck-carte';
-    d.innerHTML = '<p class="lbl">Mon Cockpit</p><p>' + (relie ? 'Relié : chaque séance terminée part toute seule.' : 'Collez ici le code de « Relier mes applis », une seule fois.') + '</p>' +
-      '<input id="ck-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code du cockpit" style="width:100%;font-size:16px;padding:10px;margin-bottom:8px">' +
+    d.innerHTML = '<p class="lbl">Vestiaire</p><p>' + (relie ? 'Relié : chaque séance terminée part toute seule.' : 'Collez ici le code de « Relier mes applis », une seule fois.') + '</p>' +
+      '<input id="ck-code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code de Vestiaire" style="width:100%;font-size:16px;padding:10px;margin-bottom:8px">' +
       '<button class="btn pri" id="ck-ok">' + (relie ? 'Changer le code' : 'Relier') + '</button><p class="note" id="ck-etat"></p>';
     pane.appendChild(d);
   }
@@ -6999,7 +6999,7 @@ body.v6-empty-bar .mbar{display:none}
   document.addEventListener('click', function (e) {
     if (!e.target.closest || !e.target.closest('#ck-ok')) return;
     var v = document.getElementById('ck-code').value.trim();
-    if (!/^[a-f0-9]{32}$/.test(v)) { etat('Ce code ne ressemble pas à celui du cockpit.'); return; }
+    if (!/^[a-f0-9]{32}$/.test(v)) { etat('Ce code ne ressemble pas à celui de Vestiaire.'); return; }
     ecrire(CODE, v); document.getElementById('ck-code').value = ''; etat('Code enregistré. La prochaine séance partira toute seule.'); envoyer();
   });
   window.addEventListener('online', envoyer);
